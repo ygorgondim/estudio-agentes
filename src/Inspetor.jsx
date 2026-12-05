@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { COR_TRILHA, EXT_AUDIO, EXT_IMAGEM, EXT_MODELO, ICONE_TRILHA, NOME_TIPO, camposDe, ehAudio, ehImagem, ehModelo } from './esquema.js';
+import { COR_TRILHA, EXT_AUDIO, EXT_IMAGEM, EXT_MODELO, NOME_TIPO, camposDe, ehAudio, ehImagem, ehModelo } from './esquema.js';
 import { escolherArquivo, t1 } from './util.js';
 import { FONTES_SUGERIDAS } from './fontes.js';
 import { opcoes3d } from './Cena3D.jsx';
+import { Ic } from './Icone.jsx';
 
 const hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : typeof v === 'string' && /^#[0-9a-f]{3}$/i.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : '#000000');
 const curto = (v) => {
@@ -109,7 +110,7 @@ export default function Inspetor({ clipe, D, midia, editar, remover, duplicar, i
     <div className="inspetor">
       <div className="props-cab">
         <span className="chip" style={{ background: COR_TRILHA[clipe.trilha] }}>
-          {ICONE_TRILHA[clipe.trilha]} {clipe.id}
+          <Ic n={clipe.trilha} tam={12} /> {clipe.id}
         </span>
         <input className="nome-clipe" value={clipe.nome} onChange={(e) => editar(clipe.id, { nome: e.target.value })} spellCheck={false} />
       </div>
@@ -124,7 +125,7 @@ export default function Inspetor({ clipe, D, midia, editar, remover, duplicar, i
             <div key={d.campo} className="diff">
               <span className="diff-campo">{d.campo}</span>
               <s>{curto(d.antes)}</s>
-              <span className="seta">→</span>
+              <Ic n="seta" tam={11} className="seta" />
               <span className="diff-novo">{curto(d.depois)}</span>
             </div>
           ))}

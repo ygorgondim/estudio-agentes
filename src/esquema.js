@@ -2,7 +2,6 @@
 export const ORDEM_VISUAL = ['efeitos', 'legendas', 'graficos', 'texto', 'personagens', 'formas', 'camera', 'objetos3d', 'cena3d', 'fundo', 'audio']; // de cima para baixo
 export const TRILHAS_3D = ['cena3d', 'objetos3d', 'camera'];
 export const COR_TRILHA = { fundo: '#34385e', cena3d: '#2f5a3e', objetos3d: '#5a3f6b', camera: '#6b3232', formas: '#245e61', personagens: '#6b4426', texto: '#4e3884', graficos: '#6b5a1f', legendas: '#3f5f2a', efeitos: '#6e2a4d', audio: '#1f4d6b' };
-export const ICONE_TRILHA = { fundo: '▦', cena3d: '⛰', objetos3d: '⬢', camera: '⌖', formas: '◆', personagens: '☺', texto: 'T', graficos: '①', legendas: '❝', efeitos: '✦', audio: '♪' };
 export const NOME_TIPO = { fundo: 'fundo', forma: 'forma', emoji: 'personagem', texto: 'texto', legenda: 'legenda', efeito: 'efeito', audio: 'áudio', grafico: 'gráfico', cena3d: 'cenário 3D', objeto3d: 'objeto 3D', camera: 'câmera' };
 export const ARRASTAVEL = { forma: 'xy', emoji: 'xy', texto: 'xy', legenda: 'y', grafico: 'xy' };
 

@@ -456,3 +456,30 @@ body.cortando-clipe, body.cortando-clipe * { cursor: ew-resize !important; }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: #ffffff22 transparent; }
 }
+
+/* ---------- ícones SVG (Lucide) ---------- */
+.ic-svg { flex: none; vertical-align: -2px; }
+button .ic-svg, .botao .ic-svg, .mini-botao .ic-svg { vertical-align: middle; }
+.tl-barra button, .mini-botao, .codigo-topo button, .selo-ativo, .cartao-selo, .faixa-replay .rec, .transporte button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.mini-botao { gap: 4px; }
+.marca { display: flex; align-items: center; }
+.marca .logo { margin-right: 7px; }
+.ponto-vivo { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 3px; vertical-align: 1px; }
+.ao-vivo.on .ponto-vivo, .trabalhando .ponto-vivo { box-shadow: 0 0 0 0 currentColor; animation: pontoVivo 1.6s ease-out infinite; }
+@keyframes pontoVivo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent); } 100% { box-shadow: 0 0 0 6px transparent; } }
+.plano li .chk { width: 12px; display: inline-flex; justify-content: center; }
+.lib-vazia-icone { color: var(--acento); }
+.oque-ic { margin-right: 5px; color: var(--suave); vertical-align: -2px; }
+.bolha-ic { margin-right: 5px; vertical-align: -2px; opacity: 0.7; }
+.ativ-num .ic-svg { vertical-align: -2px; }
+.tl-rotulo .ic { color: #fff; }
+.asset-ic { display: inline-flex; justify-content: center; }
+.chip .ic-svg { vertical-align: -2px; margin-right: 2px; }
+.app { grid-template-columns: minmax(0, 1fr); }
+.tl-barra { overflow-x: auto; scrollbar-width: none; }
+.tl-barra::-webkit-scrollbar { display: none; }
+@media (max-width: 1100px) {
+  .marca { display: none; }
+  .tl-barra button { padding: 0 6px; }
+}
+.codigo-n, .codigo-arq { white-space: nowrap; }

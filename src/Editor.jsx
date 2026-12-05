@@ -6,6 +6,7 @@ import Inspetor from './Inspetor.jsx';
 import Selecao from './Selecao.jsx';
 import { Atividade, PainelAgentes, Registro } from './Paineis.jsx';
 import PainelCodigo from './Codigo.jsx';
+import { Ic } from './Icone.jsx';
 import { PainelAssets, PainelVoz } from './Assets.jsx';
 import { ARRASTAVEL, EXT_AUDIO, EXT_IMAGEM, EXT_MODELO, NOME_TIPO, NOVOS } from './esquema.js';
 
@@ -30,13 +31,13 @@ function descrever(ev) {
     case 'entrar':
       return `entrou no projeto${ev.papel ? ` como ${ev.papel}` : ''}`;
     case 'pensar':
-      return `💭 ${ev.mensagem}`;
+      return ev.mensagem;
     case 'plano':
-      return `📋 montou um plano com ${ev.plano?.length} tarefas`;
+      return `montou um plano com ${ev.plano?.length} tarefas`;
     case 'feito':
-      return `✓ ${ev.plano?.[ev.n - 1]?.texto || `tarefa ${ev.n}`}`;
+      return `concluiu: ${ev.plano?.[ev.n - 1]?.texto || `tarefa ${ev.n}`}`;
     case 'avisar':
-      return `📩 → ${ev.para}: ${ev.mensagem}`;
+      return `para ${ev.para}: ${ev.mensagem}`;
     case 'olhar':
       return ev.id ? `examinando ${ev.id}` : `examinando ${t1(ev.tempo || 0)}`;
     case 'criar':
@@ -45,7 +46,7 @@ function descrever(ev) {
     case 'meta':
       return `ajustou o vídeo: "${ev.titulo ?? ev.projeto?.titulo ?? ''}", ${ev.duracao ?? ev.projeto?.duracao ?? '?'}s${ev.formato ? ` · ${ev.formato}` : ''}${ev.kit ? ` · kit ${ev.kit}` : ''}`;
     case 'legendar':
-      return `❝ legendou a narração: ${ev.n} legendas (${t1(ev.de || 0)}–${t1(ev.ate || 0)})`;
+      return `legendou a narração: ${ev.n} legendas (${t1(ev.de || 0)}–${t1(ev.ate || 0)})`;
     case 'adicionar':
       return `adicionou ${NOME_TIPO[c.tipo]} "${c.nome}" em ${c.trilha} · ${t1(c.inicio)}–${t1(c.inicio + c.duracao)}`;
     case 'alterar': {
@@ -55,11 +56,11 @@ function descrever(ev) {
     case 'remover':
       return `removeu "${c?.nome}" (${ev.id})`;
     case 'midia':
-      return `🎵 trouxe a mídia ${ev.arquivo}`;
+      return `trouxe a mídia ${ev.arquivo}`;
     case 'desfazer':
-      return '↶ desfez a última mudança';
+      return 'desfez a última mudança';
     case 'refazer':
-      return '↷ refez a mudança';
+      return 'refez a mudança';
     case 'sair':
       return `terminou${ev.mensagem ? `: ${ev.mensagem}` : ''}`;
     default:
@@ -382,19 +383,19 @@ export default function Editor({ video, voltar, ativo }) {
         await mover(agente, posAgente(agente), vel);
         await clicar(agente, vel);
         if (valido(ev)) setPlanos((p) => ({ ...p, [agente]: ev.plano }));
-        setCursor(agente, { bolha: `📋 Plano: ${ev.plano.length} tarefas`, bolhaMarca: ev.seq, bolhaTipo: 'pensar' });
+        setCursor(agente, { bolha: `Plano: ${ev.plano.length} tarefas`, bolhaMarca: ev.seq, bolhaTipo: 'plano' });
         await esperar(700 * vel);
         break;
       }
       case 'feito': {
         if (valido(ev)) setPlanos((p) => ({ ...p, [agente]: ev.plano }));
-        status(agente, 'planejando', `✓ ${ev.plano?.[ev.n - 1]?.texto || ''}`);
+        status(agente, 'planejando', `concluiu: ${ev.plano?.[ev.n - 1]?.texto || ''}`);
         break;
       }
       case 'avisar': {
         status(agente, 'conversando', `recado para ${ev.para}`);
         if (!cursoresRef.current[agente]?.visivel) await mover(agente, posPreview(null), vel);
-        setCursor(agente, { bolha: `→ ${ev.para}: ${ev.mensagem}`, bolhaMarca: ev.seq, bolhaTipo: 'recado' });
+        setCursor(agente, { bolha: `${ev.para}: ${ev.mensagem}`, bolhaMarca: ev.seq, bolhaTipo: 'recado' });
         if (valido(ev)) {
           const id = ev.seq;
           setLinhasRecado((l) => [...l, { id, de: agente, para: ev.para }]);
@@ -944,7 +945,7 @@ export default function Editor({ video, voltar, ativo }) {
   if (erroCarga)
     return (
       <div className="carregando">
-        {erroCarga} <button className="botao" onClick={voltar}>← Voltar aos vídeos</button>
+        {erroCarga} <button className="botao" onClick={voltar}><Ic n="voltar" /> Voltar aos vídeos</button>
       </div>
     );
   if (!projeto) return <div className="carregando">Abrindo o vídeo…</div>;
@@ -972,10 +973,10 @@ export default function Editor({ video, voltar, ativo }) {
     <div className="app">
       <header className="topo">
         <button className="botao voltar" onClick={voltar} title="Todos os vídeos">
-          ← Vídeos
+          <Ic n="voltar" /> Vídeos
         </button>
         <div className="marca">
-          <span className="logo">◢</span> estúdio<span className="ponto">·</span>agentes
+          <Ic n="claquete" tam={17} className="logo" /> estúdio<span className="ponto">·</span>agentes
         </div>
         <div className="titulo-projeto">
           <input
@@ -1033,17 +1034,17 @@ export default function Editor({ video, voltar, ativo }) {
             </span>
           </div>
           {ativo === video ? (
-            <span className="selo-ativo" title="Os comandos dos agentes vão para este vídeo">🤖 agentes aqui</span>
+            <span className="selo-ativo" title="Os comandos dos agentes vão para este vídeo"><Ic n="robo" /> agentes aqui</span>
           ) : (
             <button className="botao" onClick={trazerAgentes} title="Faz os próximos comandos dos agentes editarem este vídeo">
-              🤖 Trazer agentes
+              <Ic n="robo" /> Trazer agentes
             </button>
           )}
           <div className="grupo-replay">
             {!replay.ativo ? (
               <>
                 <button className="botao" onClick={() => iniciarReplay(replay.vel)} title="Reassistir toda a edição desde o início do projeto">
-                  ⟲ Replay
+                  <Ic n="replay" /> Replay
                 </button>
                 <select value={replay.vel} onChange={(e) => setReplay((r) => ({ ...r, vel: Number(e.target.value) }))}>
                   {[1, 2, 4, 8].map((v) => (
@@ -1055,16 +1056,16 @@ export default function Editor({ video, voltar, ativo }) {
               </>
             ) : (
               <button className="botao ativo" onClick={pararReplay}>
-                ■ Parar replay
+                <Ic n="parar" tam={12} /> Parar replay
               </button>
             )}
           </div>
           <label className="alternar">
             <input type="checkbox" checked={seguir} onChange={(e) => setSeguir(e.target.checked)} /> Seguir agentes
           </label>
-          <span className={`ao-vivo ${conectado ? 'on' : ''}`}>{conectado ? '● ao vivo' : '○ desconectado'}</span>
+          <span className={`ao-vivo ${conectado ? 'on' : ''}`}><i className="ponto-vivo" /> {conectado ? 'ao vivo' : 'desconectado'}</span>
           <button className="botao primario" onClick={exportar}>
-            {exportando ? `Exportando ${Math.round((exportacao.progresso || 0) * 100)}%` : '⇩ Exportar'}
+            {exportando ? `Exportando ${Math.round((exportacao.progresso || 0) * 100)}%` : <><Ic n="baixar" /> Exportar</>}
           </button>
         </div>
       </header>
@@ -1108,7 +1109,7 @@ export default function Editor({ video, voltar, ativo }) {
               />
               {replay.ativo && (
                 <div className="faixa-replay">
-                  <span className="rec">● REPLAY {replay.vel}×</span>
+                  <span className="rec"><Ic n="gravando" tam={12} /> REPLAY {replay.vel}×</span>
                   <span>
                     ação {replay.pos} de {replay.total}
                   </span>
@@ -1134,17 +1135,17 @@ export default function Editor({ video, voltar, ativo }) {
           </div>
           <div className="transporte">
             <button onClick={() => irPara(0)} title="Início (Home)">
-              ⏮
+              <Ic n="inicio" tam={15} />
             </button>
             <button className="play" onClick={() => playerRef.current?.toggle()} title="Tocar / pausar (espaço)">
-              {tocando ? '❚❚' : '▶'}
+              {tocando ? <Ic n="pausar" tam={16} fill="currentColor" /> : <Ic n="tocar" tam={16} fill="currentColor" />}
             </button>
             <span className="tempo">
               {tempoVideo(segAtual)} <em>/ {tempoVideo(D)}</em>
             </span>
             <span className="frame">frame {frame}</span>
             <button className={`botao-codigo ${mostrarCodigo ? 'on' : ''}`} onClick={() => setMostrarCodigo((v) => !v)} title="Mostrar o vídeo como código">
-              {'</>'} Código
+              <Ic n="codigo" /> Código
             </button>
           </div>
         </section>
@@ -1245,7 +1246,12 @@ export default function Editor({ video, voltar, ativo }) {
                 <path d="M3 2 L3 19.5 L7.8 15 L11.2 22.4 L14.6 20.9 L11.2 13.6 L18 13.6 Z" fill={cor} stroke="#0b0b10" strokeWidth="1.6" strokeLinejoin="round" />
               </svg>
               <span className="cursor-nome">{nome}</span>
-              {c.bolha && <span className={`cursor-bolha ${c.bolhaTipo === 'recado' ? 'recado' : ''}`}>{c.bolha}</span>}
+              {c.bolha && (
+                <span className={`cursor-bolha ${c.bolhaTipo === 'recado' ? 'recado' : ''}`}>
+                  {c.bolhaTipo && <Ic n={c.bolhaTipo} tam={12} className="bolha-ic" />}
+                  {c.bolha}
+                </span>
+              )}
             </div>
           );
         })}
@@ -1284,7 +1290,7 @@ export default function Editor({ video, voltar, ativo }) {
             <div className="modal-acoes">
               {exportacao.estado === 'pronto' && (
                 <a className="botao primario" href={`${urlExport(exportacao.arquivo)}?baixar`} download={exportacao.arquivo}>
-                  ⇩ Baixar MP4
+                  <Ic n="baixar" /> Baixar MP4
                 </a>
               )}
               {(exportacao.estado === 'pronto' || exportacao.estado === 'erro') && (

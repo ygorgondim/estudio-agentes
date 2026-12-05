@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { relogio } from './util.js';
+import { ICONE_ACAO, Ic } from './Icone.jsx';
 
 export function PainelAgentes({ lista, atividade, planos, edicoes, recados, replay }) {
   return (
@@ -26,7 +27,7 @@ export function PainelAgentes({ lista, atividade, planos, edicoes, recados, repl
               {at.texto && <div className="agente-texto">{at.texto}</div>}
               {rec && (
                 <div className="agente-recado" key={rec.ts}>
-                  📩 recado de <b>{rec.de}</b>: {rec.mensagem}
+                  <Ic n="recado" tam={12} /> recado de <b>{rec.de}</b>: {rec.mensagem}
                 </div>
               )}
               {plano.length > 0 && (
@@ -40,7 +41,7 @@ export function PainelAgentes({ lista, atividade, planos, edicoes, recados, repl
                   <ol>
                     {plano.map((t, i) => (
                       <li key={i} className={t.feito ? 'feita' : i === proxima ? 'proxima' : ''}>
-                        <span className="chk">{t.feito ? '✓' : i === proxima ? '▸' : '·'}</span>
+                        <span className="chk">{t.feito ? <Ic n="feito" tam={11} /> : i === proxima ? <Ic n="proxima" tam={11} /> : '·'}</span>
                         {t.texto}
                       </li>
                     ))}
@@ -70,7 +71,10 @@ export function Registro({ log, agentes }) {
           <span className="quem" style={{ color: agentes[l.agente]?.cor }}>
             {l.agente}
           </span>
-          <span className="oque">{l.texto}</span>
+          <span className="oque">
+            {ICONE_ACAO[l.acao] && <Ic n={ICONE_ACAO[l.acao]} tam={12} className="oque-ic" />}
+            {l.texto}
+          </span>
         </div>
       ))}
     </div>
@@ -151,7 +155,7 @@ export function Atividade({ log, agentes }) {
             ))}
           </svg>
           <div className="ativ-num">
-            {l.edicoes} edições · {l.pensamentos} 💭 · {l.recados} 📩 · ativo {seg(l.ativo)}
+            {l.edicoes} edições · <Ic n="pensar" tam={11} /> {l.pensamentos} · <Ic n="recado" tam={11} /> {l.recados} · ativo {seg(l.ativo)}
           </div>
         </div>
       ))}

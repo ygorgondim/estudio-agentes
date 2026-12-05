@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Thumbnail } from '@remotion/player';
 import { Video } from './Video.jsx';
+import { Ic } from './Icone.jsx';
 import { baseMidia, haQuanto, lerPref, salvarPref, urlExport } from './util.js';
 
 async function post(rota, corpo) {
@@ -51,7 +52,7 @@ function Cartao({ v, ativo, exportando, abrir, avisar, pedirApagar }) {
       <div className="cartao-mini">
         <Miniatura v={v} />
         <span className="cartao-dur">{v.duracao}s</span>
-        {ativo && <span className="cartao-selo">🤖 agentes aqui</span>}
+        {ativo && <span className="cartao-selo"><Ic n="robo" tam={12} /> agentes aqui</span>}
         {exportando && <span className="cartao-selo exp">exportando…</span>}
       </div>
       <div className="cartao-info">
@@ -70,19 +71,19 @@ function Cartao({ v, ativo, exportando, abrir, avisar, pedirApagar }) {
                 {a.nome[0]}
               </span>
             ))}
-            {trabalhando.length > 0 && <span className="trabalhando">● {trabalhando.length} trabalhando</span>}
+            {trabalhando.length > 0 && <span className="trabalhando"><i className="ponto-vivo" /> {trabalhando.length} trabalhando</span>}
           </div>
           <div className="cartao-acoes">
             {ultimo && (
               <a className="mini-botao" href={`${urlExport(ultimo, v.slug)}?baixar`} download={ultimo} onClick={(e) => e.stopPropagation()} title={`Baixar ${ultimo}`}>
-                ⇩ MP4{v.exportacoes.length > 1 ? ` (${v.exportacoes.length})` : ''}
+                <Ic n="baixar" tam={12} /> MP4{v.exportacoes.length > 1 ? ` (${v.exportacoes.length})` : ''}
               </a>
             )}
             <button className="mini-botao" onClick={duplicar} title="Duplicar">
-              ⧉
+              <Ic n="duplicar" tam={13} />
             </button>
             <button className="mini-botao" onClick={apagar} title="Apagar (vai para a lixeira)">
-              🗑
+              <Ic n="apagar" tam={13} />
             </button>
           </div>
         </div>
@@ -211,7 +212,7 @@ export default function Biblioteca({ dados, conectado, abrir }) {
     <div className="app biblioteca">
       <header className="topo">
         <div className="marca">
-          <span className="logo">◢</span> estúdio<span className="ponto">·</span>agentes
+          <Ic n="claquete" tam={17} className="logo" /> estúdio<span className="ponto">·</span>agentes
         </div>
         <div className="titulo-projeto">
           <b>Seus vídeos</b>
@@ -222,9 +223,9 @@ export default function Biblioteca({ dados, conectado, abrir }) {
           <label className="alternar" title="Quando o Claude criar um vídeo, ele abre sozinho para você assistir">
             <input type="checkbox" checked={seguir} onChange={(e) => setSeguir(e.target.checked)} /> Abrir vídeos novos dos agentes
           </label>
-          <span className={`ao-vivo ${conectado ? 'on' : ''}`}>{conectado ? '● ao vivo' : '○ desconectado'}</span>
+          <span className={`ao-vivo ${conectado ? 'on' : ''}`}><i className="ponto-vivo" /> {conectado ? 'ao vivo' : 'desconectado'}</span>
           <button className="botao primario" onClick={() => setNovo(true)}>
-            ＋ Novo vídeo
+            <Ic n="mais" tam={15} /> Novo vídeo
           </button>
         </div>
       </header>
@@ -232,9 +233,9 @@ export default function Biblioteca({ dados, conectado, abrir }) {
       <main className="lib-corpo">
         {dados && dados.videos.length === 0 && (
           <div className="lib-vazia">
-            <div className="lib-vazia-icone">🎬</div>
+            <div className="lib-vazia-icone"><Ic n="claquete" tam={44} /></div>
             <h2>Nenhum vídeo ainda</h2>
-            <p>Crie um vazio com “＋ Novo vídeo” ou peça ao Claude para montar um com a equipe de agentes.</p>
+            <p>Crie um vazio com “Novo vídeo” ou peça ao Claude para montar um com a equipe de agentes.</p>
           </div>
         )}
         <div className="grade">

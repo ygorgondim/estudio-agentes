@@ -4,6 +4,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { KITS } from './kits.gerado.js';
 import { CENARIOS_BASE, OBJETOS_BASE } from './Cena3D.jsx';
 import { carregarPicos, tempoVideo, urlMidia } from './util.js';
+import { Ic } from './Icone.jsx';
 
 const EH_IMAGEM = /\.(png|jpe?g|webp|gif|svg)$/i;
 const EH_AUDIO = /\.(mp3|wav|m4a|ogg|aac)$/i;
@@ -73,7 +74,7 @@ function PainelVozBase({ projeto, tempo, tocando, irPara }) {
     return (
       <div className="bloco voz vazia">
         <h3>Voz e áudio</h3>
-        <p className="vazio">Sem áudio. Traga uma narração ou música (botão ♪ Áudio ou peça ao Claude).</p>
+        <p className="vazio">Sem áudio. Traga uma narração ou música (botão Áudio na timeline ou peça ao Claude).</p>
       </div>
     );
   const clicar = (e, c) => {
@@ -208,7 +209,7 @@ function PainelAssetsBase({ projeto, midia, destaques, realcar, abrir, adicionar
       <div className="assets-topo">
         <span className="assets-n">{total} itens</span>
         <button className="botao mini-botao" onClick={enviar} title="Trazer imagem, áudio ou modelo 3D do computador">
-          ＋ Enviar
+          <Ic n="enviar" tam={12} /> Enviar
         </button>
       </div>
       {total === 0 && <p className="vazio">Nada por aqui ainda. Imagens, sons, objetos 3D e fontes do vídeo aparecem nesta coluna.</p>}
@@ -241,14 +242,14 @@ function PainelAssetsBase({ projeto, midia, destaques, realcar, abrir, adicionar
           <div className="assets-lista">
             {objetos.map((id) => (
               <Item key={id} chave={`obj:${id}`} ids={ids(`obj:${id}`)} titulo={nomeObj(id)} arrastavel adicionar={() => adicionarAsset(`obj:${id}`)} className="linha-asset" {...comum}>
-                <span className="asset-ic">⬢</span>
+                <span className="asset-ic"><Ic n="objetos3d" tam={13} /></span>
                 <span className="asset-nome">{nomeObj(id)}</span>
                 {kit?.objetos?.[id] && <span className="asset-tag">kit</span>}
               </Item>
             ))}
             {modelos.map((f) => (
               <Item key={f} chave={`glb:${f}`} ids={ids(`arq:${f}`)} novo={novos[f]} titulo={f} arrastavel adicionar={() => adicionarAsset(`glb:${f}`)} className="linha-asset" {...comum}>
-                <span className="asset-ic">◈</span>
+                <span className="asset-ic"><Ic n="modelo" tam={13} /></span>
                 <span className="asset-nome">{semExt(f)}</span>
                 <span className="asset-tag">glb</span>
               </Item>
@@ -265,7 +266,7 @@ function PainelAssetsBase({ projeto, midia, destaques, realcar, abrir, adicionar
           <div className="assets-lista">
             {cenarios.map((id) => (
               <Item key={id} chave={`cen:${id}`} ids={ids(`cen:${id}`)} titulo={nomeCen(id)} arrastavel adicionar={() => adicionarAsset(`cen:${id}`)} className="linha-asset" {...comum}>
-                <span className="asset-ic">⛰</span>
+                <span className="asset-ic"><Ic n="cena3d" tam={13} /></span>
                 <span className="asset-nome">{nomeCen(id)}</span>
               </Item>
             ))}
@@ -281,7 +282,7 @@ function PainelAssetsBase({ projeto, midia, destaques, realcar, abrir, adicionar
           <div className="assets-lista">
             {sons.map((f) => (
               <Item key={f} chave={`som:${f}`} ids={ids(`arq:${f}`)} novo={novos[f]} titulo={f} arrastavel adicionar={() => adicionarAsset(`som:${f}`)} className="linha-asset som" {...comum}>
-                <span className="asset-ic">♪</span>
+                <span className="asset-ic"><Ic n="audio" tam={13} /></span>
                 <span className="asset-nome">{semExt(f)}</span>
                 <span className="asset-onda">
                   <Onda arquivo={f} altura={16} cor={EH_VOZ.test(f) ? '#7bd88f' : '#9fd8ff'} />

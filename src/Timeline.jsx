@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { COR_TRILHA, ICONE_TRILHA, ORDEM_VISUAL, TRILHAS_3D } from './esquema.js';
+import { COR_TRILHA, ORDEM_VISUAL, TRILHAS_3D } from './esquema.js';
+import { Ic } from './Icone.jsx';
 import { arred, carregarPicos, distribuir, limitar, t1, tempoVideo, urlMidia } from './util.js';
 
 const ALTURA_LANE = 26;
@@ -171,22 +172,22 @@ export default function Timeline({
     >
       <div className="tl-barra">
         <span className="tl-barra-rot">Adicionar</span>
-        <button onClick={() => adicionar('texto')}>T Texto</button>
-        <button onClick={() => adicionar('legenda')}>❝ Legenda</button>
-        <button onClick={() => adicionar('emoji')}>☺ Personagem</button>
-        <button onClick={() => adicionar('imagem')}>🖼 Imagem</button>
-        <button onClick={() => adicionar('forma')}>◆ Forma</button>
-        <button onClick={() => adicionar('fundo')}>▦ Fundo</button>
-        <button onClick={() => adicionar('efeito')}>✦ Efeito</button>
-        <button onClick={() => adicionar('grafico')}>① Gráfico</button>
-        <button onClick={() => adicionar('audio')}>♪ Áudio</button>
+        <button onClick={() => adicionar('texto')}><Ic n="texto" /> Texto</button>
+        <button onClick={() => adicionar('legenda')}><Ic n="legendas" /> Legenda</button>
+        <button onClick={() => adicionar('emoji')}><Ic n="personagens" /> Personagem</button>
+        <button onClick={() => adicionar('imagem')}><Ic n="imagem" /> Imagem</button>
+        <button onClick={() => adicionar('forma')}><Ic n="formas" /> Forma</button>
+        <button onClick={() => adicionar('fundo')}><Ic n="fundo" /> Fundo</button>
+        <button onClick={() => adicionar('efeito')}><Ic n="efeitos" /> Efeito</button>
+        <button onClick={() => adicionar('grafico')}><Ic n="graficos" /> Gráfico</button>
+        <button onClick={() => adicionar('audio')}><Ic n="audio" /> Áudio</button>
         <span className="tl-barra-sep" />
-        <button onClick={() => adicionar('cena3d')} title="Cenário 3D">⛰ Cena 3D</button>
-        <button onClick={() => adicionar('objeto3d')} title="Objeto 3D">⬢ Objeto</button>
-        <button onClick={() => adicionar('camera')} title="Movimento de câmera 3D">⌖ Câmera</button>
+        <button onClick={() => adicionar('cena3d')} title="Cenário 3D"><Ic n="cena3d" /> Cena 3D</button>
+        <button onClick={() => adicionar('objeto3d')} title="Objeto 3D"><Ic n="objetos3d" /> Objeto</button>
+        <button onClick={() => adicionar('camera')} title="Movimento de câmera 3D"><Ic n="camera" /> Câmera</button>
         <span className="tl-barra-esp" />
-        <button onClick={desfazer} title="Desfazer (Ctrl+Z)">↶</button>
-        <button onClick={refazer} title="Refazer (Ctrl+Shift+Z)">↷</button>
+        <button onClick={desfazer} title="Desfazer (Ctrl+Z)"><Ic n="desfazer" /></button>
+        <button onClick={refazer} title="Refazer (Ctrl+Shift+Z)"><Ic n="refazer" /></button>
       </div>
       <div className="tl-corpo">
         <div className="tl-conteudo">
@@ -219,15 +220,15 @@ export default function Timeline({
               <div className="tl-linha" key={tid} style={{ height: total * ALTURA_LANE + 6 }}>
                 <div className="tl-rotulo">
                   <span className="ic" style={{ background: COR_TRILHA[tid] }}>
-                    {ICONE_TRILHA[tid]}
+                    <Ic n={tid} tam={12} />
                   </span>
                   <span className="tl-nome">{trilha.nome}</span>
                   <span className="tl-acoes">
                     <button className={`mini ${todosOcultos ? 'off' : ''}`} title={todosOcultos ? 'Mostrar trilha' : 'Ocultar trilha'} disabled={!clipes.length} onClick={() => alternarTrilha(tid, !todosOcultos)}>
-                      {todosOcultos ? '◌' : '◉'}
+                      <Ic n={todosOcultos ? 'ocultar' : 'ver'} tam={13} />
                     </button>
                     <button className="mini" title={`Adicionar em ${trilha.nome}`} onClick={() => adicionar(tipoNovo)}>
-                      +
+                      <Ic n="mais" tam={13} />
                     </button>
                   </span>
                 </div>

@@ -2,6 +2,7 @@
 // As linhas que um agente mexe acendem na cor dele e aparecem sendo digitadas.
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ORDEM_VISUAL } from './esquema.js';
+import { Ic } from './Icone.jsx';
 
 const TAG = { fundo: 'Fundo', forma: 'Forma', emoji: 'Personagem', texto: 'Texto', legenda: 'Legenda', efeito: 'Efeito', audio: 'Audio', cena3d: 'Cena3D', objeto3d: 'Objeto3D', camera: 'Camera' };
 const TAG_GRAFICO = { passos: 'Passos', rotulo: 'Rotulo', contador: 'Contador' };
@@ -153,10 +154,10 @@ function PainelCodigo({ projeto, destaques, removendo, selecionado, selecionar, 
         <span className="codigo-n">{linhas.length} linhas</span>
         <span className="tl-barra-esp" />
         <button onClick={copiar} title="Copiar o código">
-          {copiado ? '✓ copiado' : 'copiar'}
+          {copiado ? <><Ic n="feito" tam={11} /> copiado</> : <><Ic n="duplicar" tam={11} /> copiar</>}
         </button>
         <button onClick={fechar} title="Esconder o código">
-          ✕
+          <Ic n="fechar" tam={12} />
         </button>
       </div>
       <div className="codigo-corpo" ref={caixa}>

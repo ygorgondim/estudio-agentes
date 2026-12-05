@@ -63,11 +63,27 @@ e põe o atalho **Estúdio de Agentes** na área de trabalho.
 Para usar suas músicas, logos e fotos: botões **Áudio**/**Imagem** no editor, ou diga o caminho
 do arquivo no pedido ao Claude.
 
+## A equipe
+
+| Agente | O que faz |
+|---|---|
+| **Diretor** | escreve o roteiro, chama a equipe, faz ajustes pequenos e exporta |
+| **Checador** | confere se as informações do roteiro estão certas e seguras (não edita) |
+| **Locutor** | põe a narração e gera as legendas sincronizadas com a voz |
+| **Arte** | fundo, formas e cenário 3D |
+| **Roteirista** | textos e gráficos (e legendas, quando não há narração) |
+| **Animador** | personagens, objetos 3D, câmera e efeitos visuais |
+| **Sonoplasta** | efeitos sonoros e música, com o volume baixando onde há voz |
+| **Revisor** | corrige sobreposições, textos longos e horários no fim |
+
+Só entra quem o vídeo precisa. Locutor e Sonoplasta usam os áudios que você trouxe ou que já
+estão nos assets; geram voz ou som com o ElevenLabs **só se você pedir**.
+
 ## Kits: o estilo de cada série
 
 Se você faz uma série de vídeos com cara própria, empacote o estilo num **kit**: uma pasta
 `kits/<nome>/` com um `kit.js` (formato, paleta, fontes, padrões das legendas e gráficos,
-cenários e personagens 3D) e um `GUIA.md` (como são os episódios). O estúdio reconhece kits
+cenários e personagens 3D, e também sons, imagens e modelos da série) e um `GUIA.md` (como são os episódios). O estúdio reconhece kits
 novos sozinho, sem reiniciar; ao criar um vídeo, escolha o kit e tudo já sai no estilo da série.
 
 - `kits/exemplo/` é um kit comentado para copiar.

@@ -32,6 +32,8 @@ export const TRILHAS = [
 ];
 
 const CORES = ['#ff5c8a', '#4cc9f0', '#ffd166', '#06d6a0', '#b388ff', '#ff9f1c', '#f15bb5'];
+// a equipe fixa tem sempre a mesma cor, em qualquer vídeo
+const COR_PAPEL = { Diretor: '#ffd166', Arte: '#ff5c8a', Roteirista: '#4cc9f0', Animador: '#06d6a0', Revisor: '#b388ff', Locutor: '#ff9f1c', Sonoplasta: '#f15bb5', Checador: '#c9a27e' };
 const EXT_AUDIO = ['.mp3', '.wav', '.m4a', '.ogg', '.aac'];
 const EXT_IMAGEM = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'];
 const EXT_MODELO = ['.glb', '.gltf'];
@@ -270,7 +272,7 @@ function registrar(v, nome, papel) {
   if (!agentes[nome]) {
     const humano = nome === HUMANO;
     const n = Object.values(agentes).filter((a) => !a.humano).length;
-    agentes[nome] = { nome, papel: papel || (humano ? 'edição manual' : ''), cor: humano ? '#ffffff' : CORES[n % CORES.length], status: 'ativo', humano, plano: [] };
+    agentes[nome] = { nome, papel: papel || (humano ? 'edição manual' : ''), cor: humano ? '#ffffff' : COR_PAPEL[nome] || CORES[n % CORES.length], status: 'ativo', humano, plano: [] };
   } else {
     if (papel) agentes[nome].papel = papel;
     agentes[nome].status = 'ativo';

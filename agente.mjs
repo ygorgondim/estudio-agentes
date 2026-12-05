@@ -34,6 +34,11 @@ ${doVideo ? 'Kit deste vídeo' : 'Kit'}: ${k.id} · "${k.nome}"${k.erro ? `  [ER
       props: ${props(c.props)}` : ''}`);
   for (const o of k.objetos || []) console.log(`  objeto "${o.id}": ${o.nome}${o.descricao ? ` · ${o.descricao}` : ''}${Object.keys(o.props).length ? `
       props: ${props(o.props)}` : ''}`);
+  const midias = k.midias || [];
+  if (midias.length) {
+    console.log(`  assets do kit (traga para o vídeo com a ação "midia" e o caminho):`);
+    for (const t of ['som', 'imagem', 'modelo']) for (const m of midias.filter((x) => x.tipo === t)) console.log(`    ${t.padEnd(6)} ${m.caminho}`);
+  }
   if (k.padroes && Object.keys(k.padroes).length) console.log(`  padrões automáticos: ${Object.entries(k.padroes).map(([t, p]) => `${t} ${JSON.stringify(p)}`).join(' · ')}`);
 }
 

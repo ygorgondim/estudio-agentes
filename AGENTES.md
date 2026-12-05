@@ -129,6 +129,17 @@ Também aceita `palavras` (`[{texto,inicio,fim}]`, de uma transcrição), `estil
 `palavrasPorLegenda`, `letrasPorLegenda`, `limiar` (dB, áudio baixo: -45) e `props`
 (aplicadas a todas, ex. `{"y":70}`). Quebre o roteiro em linhas para forçar quebras de bloco.
 
+## Áudio
+
+- **Use os arquivos que existem**: a "Mídia disponível" do `ver` e os assets do kit (o `kits`
+  mostra o caminho de cada som; traga com `midia`). Não gere voz, efeitos nem música, a menos
+  que o seu briefing diga que o usuário pediu.
+- **Voz** (Locutor): uma faixa só, `volume` 1. Depois rode `legendar` com o `arquivo` dela.
+- **Música** (Sonoplasta): `volume` 0.15–0.3 onde há voz (até 0.6 sem voz), `fadeIn` e
+  `fadeOut` de 0.5–1s. Para baixar só num trecho, divida em dois clipes com `corteInicio`.
+- **Efeitos** (Sonoplasta): clipes curtos (0.3–1.5s) nas trocas de cena e nos destaques; não
+  ponha dois efeitos no mesmo instante.
+
 ## Kits
 
 Um kit é o estilo de uma série de vídeos: uma pasta em `kits/<id>/` com `kit.js` (formato,
@@ -136,6 +147,8 @@ paleta, fontes, padrões das props, cenários e objetos 3D próprios) e um `GUIA
 reconhece kits novos sozinho. Num vídeo com kit:
 
 - props que você não passa vêm dos padrões do kit (ex.: a fonte e as cores das legendas);
+- sons, imagens e modelos guardados na pasta do kit são o banco de assets da série (o `kits` lista
+  com o caminho);
 - os cenários e objetos do kit aparecem pelo `id` (ex. `{"objeto":"letreiro"}`);
 - o `GUIA.md` diz a estrutura dos episódios e o que nunca fazer.
 

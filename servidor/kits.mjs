@@ -19,6 +19,9 @@ const CONFIG = (() => {
 export const PASTA_KITS = path.resolve(RAIZ, process.env.ESTUDIO_KITS || CONFIG.pastaKits || 'kits');
 const ARQ_REGISTRO = path.join(RAIZ, 'src', 'kits.gerado.js');
 const ID_OK = /^[a-z0-9][a-z0-9-]{0,59}$/;
+const EXT_SOM = ['.mp3', '.wav', '.m4a', '.ogg', '.aac'];
+const EXT_IMG = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'];
+const EXT_3D = ['.glb', '.gltf'];
 
 let kits = {}; // id -> metadados
 let aoMudar = () => {};
@@ -39,6 +42,14 @@ async function lerKit(id) {
   const k = mod.default || {};
   const lista = (o) => Object.entries(o || {}).map(([cid, d]) => ({ id: cid, nome: d.nome || cid, descricao: d.descricao || '', props: resumoProps(d.props) }));
   const guia = path.join(dir, 'GUIA.md');
+  // sons, imagens e modelos guardados no kit (o banco de assets da série)
+  const midias = [];
+  for (const f of fs.readdirSync(dir, { recursive: true })) {
+    const rel = String(f);
+    const ext = path.extname(rel).toLowerCase();
+    const tipo = EXT_SOM.includes(ext) ? 'som' : EXT_IMG.includes(ext) ? 'imagem' : EXT_3D.includes(ext) ? 'modelo' : null;
+    if (tipo && !/node_modules/.test(rel)) midias.push({ arquivo: rel.split(path.sep).join('/'), caminho: path.join(dir, rel), tipo });
+  }
   return {
     id,
     nome: k.nome || id,
@@ -51,6 +62,7 @@ async function lerKit(id) {
     objetos: lista(k.objetos),
     cameras: k.cameras || null,
     guia: fs.existsSync(guia) ? guia : null,
+    midias,
     pasta: dir,
     arquivo: arq,
   };

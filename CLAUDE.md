@@ -40,9 +40,15 @@ ele só abre a página).
   `NA TELA`. Torne-o ativo: `node agente.mjs Diretor abrir '{"video":"<slug>"}'`. Rode
   `ver Diretor` para ver os clipes antes de planejar. Mudanças pequenas (trocar um texto, uma cor)
   você faz sozinho como Diretor, sem montar equipe.
-- **Arquivos do usuário** (música, logo, fotos): traga com
+- **Arquivos do usuário** (música, narração, logo, fotos): traga com
   `node agente.mjs Diretor midia '{"caminho":"<caminho completo>"}'` **antes** de chamar a equipe,
   e passe os nomes devolvidos aos agentes.
+- **Áudio: de onde vem.** Na maioria das vezes o usuário traz a narração e as faixas, ou elas já
+  estão nos assets (a "Mídia disponível" do `ver`, e os assets do kit, que o `kits` lista com o
+  caminho). Use sempre o que já existe. **Só gere voz, efeitos ou música com o ElevenLabs se o
+  usuário pedir isso neste pedido** ("gera a narração", "cria os efeitos", "usa voz do ElevenLabs").
+  Quem gera é o Diretor, com as ferramentas do ElevenLabs desta sessão: gere, salve o arquivo,
+  traga com `midia` e só então chame o Locutor/Sonoplasta. Gerar gasta créditos do usuário.
 
 Só pergunte algo se faltar uma informação essencial (ex.: o nome da marca). Senão, decida.
 
@@ -55,7 +61,7 @@ Antes de chamar os agentes, escreva um roteiro com:
 - posições (x, y em %) de cada elemento por cena, para ninguém se sobrepor:
   textos no terço de cima ou de baixo, personagens do outro lado, legendas em y≈88
   (no vertical: legendas em y≈72, nada importante acima de y 8 nem abaixo de y 85);
-- efeitos de transição (flash curto na troca de cena) e se há áudio;
+- efeitos de transição (flash curto na troca de cena) e quais áudios existem (nomes dos arquivos);
 - se há cena 3D: cenário, objetos (x, z em metros) e um plano de câmera por cena;
 - se há narração: as legendas saem com `legendar` (uma ação só; ver AGENTES.md).
 
@@ -68,18 +74,45 @@ Como **Diretor**, um comando por vez:
 3. `node agente.mjs Diretor plano '{"tarefas":["Roteiro","Equipe","Revisão","Entrega"]}'`
 4. `node agente.mjs Diretor pensar '{"mensagem":"<a ideia do vídeo em 1 frase>"}'`
 
-### 5. Chamar a equipe (em paralelo)
+### 5. Chamar a equipe
 
-Lance **3 subagentes ao mesmo tempo** (várias chamadas da ferramenta Agent na mesma mensagem),
-cada um com a sua área. Sempre os mesmos nomes, para as cores ficarem estáveis:
+A equipe tem 8 papéis. Use sempre estes nomes (cada um tem cor fixa no editor) e chame só
+quem o vídeo precisa:
 
-| Agente | Área (trilhas) |
-|---|---|
-| **Arte** | `fundo`, `formas`, `cena3d` |
-| **Roteirista** | `texto`, `legendas`, `graficos` |
-| **Animador** | `personagens`, `objetos3d`, `camera`, `efeitos`, `audio` |
+| Agente | Área | Quando entra |
+|---|---|---|
+| **Checador** | nenhuma trilha: só recados ao Diretor | Fase 1, sozinho, se o vídeo afirma fatos (dicas, dados, saúde, segurança, preços) |
+| **Locutor** | `audio` (só a voz) e `legendas` | Fase 2, sozinho, se existe narração (arquivo trazido ou nos assets) |
+| **Arte** | `fundo`, `formas`, `cena3d` | Fase 3, em paralelo |
+| **Roteirista** | `texto`, `graficos` (e `legendas` quando não há Locutor) | Fase 3, em paralelo |
+| **Animador** | `personagens`, `objetos3d`, `camera`, `efeitos` (e `audio` se não há Sonoplasta nem Locutor) | Fase 3, em paralelo |
+| **Sonoplasta** | `audio` (efeitos e música; nunca a voz) | Fase 3, em paralelo, se há sons/música nos assets ou o usuário pediu som |
+| **Revisor** | todas, só correções | Fase 4, sozinho (ver passo 6) |
+| **Diretor** | você | do começo ao fim |
+
+**Fases** (cada uma espera a anterior):
+
+1. **Checador** (opcional): recebe o rascunho do roteiro e devolve o que está errado,
+   arriscado ou impreciso, com a correção sugerida. Ele não edita o vídeo. Ajuste o roteiro
+   antes da fase 3. Briefing: "confira cada afirmação; diga só o que precisa mudar e por quê;
+   use `entrar`, `pensar` e `avisar` (para Diretor) para quem assiste ver; não use `adicionar`
+   nem `alterar`; `sair` no fim".
+2. **Locutor** (se há narração): põe a voz na trilha `audio` (com `corteInicio` e `volume`
+   se preciso), roda `legendar` com o `arquivo` da voz (ou com `trechos` se você já tem os
+   tempos) e responde com os tempos de cada frase. **Use esses tempos para acertar as cenas do
+   roteiro** antes da fase 3: as cenas seguem a voz. Se não há narração, pule (o Roteirista faz
+   as legendas, se houver).
+3. **Equipe em paralelo** (várias chamadas da ferramenta Agent na mesma mensagem): Arte,
+   Roteirista, Animador e, se for o caso, Sonoplasta. No máximo 5 ao mesmo tempo.
+   O **Sonoplasta** usa só o que existe: sons e músicas da "Mídia disponível" e dos assets do kit
+   (traz com `midia`), põe efeitos nas trocas de cena e nos destaques, a música com `fadeIn`
+   e `fadeOut`, e baixa o `volume` da música onde há voz. Se não há nenhum som disponível e o
+   usuário não pediu, não chame o Sonoplasta.
+4. **Revisor** (passo 6).
 
 Sem 3D, ignore as trilhas 3D. Se o vídeo tem kit, diga a cada agente para ler o GUIA.md do kit.
+Diga ao Locutor e ao Sonoplasta, no briefing: "não gere áudio; use só os arquivos listados"
+(a não ser que o usuário tenha pedido geração, e aí você já gerou e trouxe os arquivos).
 
 Modelo de briefing (adapte e inclua o roteiro inteiro, com as posições):
 
@@ -106,7 +139,7 @@ Modelo de briefing (adapte e inclua o roteiro inteiro, com as posições):
 > seu atrapalhar alguém, ajuste e use `avisar` → `sair` com um resumo de 1 frase.
 > No fim, responda em 2 linhas o que você fez.
 
-Depois que os três terminarem, marque `feito` 1 e 2 do Diretor.
+Depois que a fase 3 terminar, marque `feito` 1 e 2 do Diretor.
 
 ### 6. Revisar
 

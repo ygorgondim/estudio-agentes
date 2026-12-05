@@ -12,18 +12,23 @@ precisa ver cada passo.
 
 ```
 node agente.mjs videos                                # lista os vídeos (ATIVO e NA TELA)
-node agente.mjs ver <SeuNome>                         # vídeo ativo, ids dos clipes, seu plano e RECADOS para você
+node agente.mjs ver <SeuNome>                         # vídeo ativo: formato, kit, ids dos clipes, seu plano e RECADOS
+node agente.mjs kits                                  # kits instalados (cenários, objetos e padrões de cada um)
 node agente.mjs <SeuNome> <acao> '<json>'             # executa uma ação no vídeo ativo
 node agente.mjs exportar [slug]                       # gera o MP4 (só quem coordena, no fim)
 ```
+
+**Se o vídeo tem um kit**, o `ver` mostra o caminho do GUIA dele: leia antes de editar. O kit
+traz o estilo da série (fontes, cores, cenários 3D, personagens) e preenche sozinho as props
+que você não passar.
 
 ## Ações
 
 | ação | json | o que faz |
 |---|---|---|
-| `criar` | `{"titulo":"...","duracao":15}` | cria um vídeo novo vazio e o torna ativo (só quem coordena) |
+| `criar` | `{"titulo","duracao","formato"?,"kit"?}` | cria um vídeo novo vazio e o torna ativo (só quem coordena) |
 | `abrir` | `{"video":"slug"}` | torna ativo um vídeo que já existe (só quem coordena) |
-| `midia` | `{"caminho":"C:/.../musica.mp3"}` | copia um áudio/imagem do computador para a mídia do vídeo; devolve o nome do arquivo |
+| `midia` | `{"caminho":"C:/.../musica.mp3"}` | copia áudio, imagem ou modelo 3D (.glb) para a mídia do vídeo; devolve o nome do arquivo |
 | `entrar` | `{"papel":"..."}` | apresenta você no painel (faça primeiro) |
 | `plano` | `{"tarefas":["...","..."]}` | publica sua lista de tarefas (aparece com barra de progresso) |
 | `feito` | `{"n":1}` | marca a tarefa n (começa em 1) do seu plano como concluída |
@@ -33,11 +38,15 @@ node agente.mjs exportar [slug]                       # gera o MP4 (só quem coo
 | `adicionar` | `{"trilha","inicio","duracao","nome","props"}` | cria um clipe; devolve o `id` |
 | `alterar` | `{"id", "inicio"?, "duracao"?, "nome"?, "props"?}` | muda um clipe (props são mescladas; `null` apaga uma prop) |
 | `remover` | `{"id"}` | apaga um clipe |
-| `meta` | `{"titulo"?, "duracao"?}` | título / duração total do vídeo (segundos) |
+| `legendar` | veja **Legendas automáticas** | cria as legendas do vídeo inteiro de uma vez |
+| `meta` | `{"titulo"?, "duracao"?, "formato"?, "kit"?}` | título, duração (s), formato e kit do vídeo |
 | `desfazer` / `refazer` | `{}` | desfaz / refaz a última mudança no vídeo |
 | `sair` | `{"mensagem":"..."}` | marca você como concluído |
 
 Tempos em segundos. Um clipe não pode passar do fim do vídeo.
+
+**Formatos:** `16:9` (1920×1080, padrão), `9:16` (1080×1920, Reels/TikTok/Shorts), `1:1`
+(1080×1080), `4:5` (1080×1350). Se o vídeo tem kit, o formato padrão vem do kit.
 
 ## Fluxo recomendado
 
@@ -49,27 +58,92 @@ Tempos em segundos. Um clipe não pode passar do fim do vídeo.
 
 ## Trilhas e propriedades
 
-Tela 1920×1080. `x` e `y` são **porcentagem** da tela (0–100, centro = 50,50);
-tamanhos em pixels. Camadas, de baixo para cima: fundo, formas, personagens, texto, legendas, efeitos.
+`x` e `y` são **porcentagem** da tela (0–100, centro = 50,50); tamanhos em pixels da tela do
+vídeo (veja o formato no `ver`). Camadas, de baixo para cima: fundo, cena 3D (cena3d,
+objetos3d, camera), formas, personagens, texto, graficos, legendas, efeitos.
 
 - **fundo**: `cor`, `cor2` (gradiente), `angulo` (graus), `brilho` (true/false), `imagem` (arquivo da mídia do vídeo)
 - **formas**: `forma` (`circulo` | `retangulo` | `pilula`), `cor`, `x`, `y`, `largura`, `altura`,
   `rotacao`, `opacidade` (0–1), `borda` (px: só contorno), `raio`, `animacao`
 - **personagens**: `emoji` (um emoji) ou `imagem` (arquivo de mídia), `tamanho`, `x`, `y`, `animacao`
 - **texto**: `texto` (`\n` quebra linha), `cor`, `tamanho`, `peso` (400–900), `x`, `y`,
-  `largura`, `alinhamento`, `animacao`, `fundo` (cor de tarja), `destaque` (`{"palavra":"...","cor":"#..."}`)
-  Cada caractere ocupa ~0,6 × tamanho px; a linha mais longa precisa caber em `largura` (padrão 1500).
-- **legendas**: `texto`, `cor`, `fundo`, `tamanho` (padrão 48), `y` (padrão 88), `peso`. Sempre centralizada embaixo.
-- **efeitos**: `efeito` (`flash` | `vinheta` | `confete` | `brilhos`), `cor`, `quantidade`, `cores` (lista, confete)
+  `largura`, `alinhamento`, `animacao`, `fundo` (cor de tarja), `fonte` (Google Fonts, ex.
+  `"Anton"`), `maiusculas`, `contorno` (cor), `corDestaque`, `corAlerta`, `destaque` (`{"palavra":"...","cor":"#..."}`).
+  Cada caractere ocupa ~0,6 × tamanho px; a linha mais longa precisa caber em `largura`
+  (padrão: 80% da largura da tela).
+- **legendas**: `texto`, `estilo` (`caixa` = tarja embaixo; `viral` = palavras grandes, pop,
+  palavra falada em destaque), `cor`, `tamanho`, `y`, `peso`, `fonte`, `fundo`,
+  `corDestaque`, `corAlerta`. Só no viral: `contorno` (cor, ou `false`), `sombra`,
+  `maiusculas`, `corFalada`, `revelar` (aparece palavra a palavra), `tempos` (início de cada palavra, s, relativo ao clipe).
+- **graficos**: `grafico` escolhe o tipo:
+  - `passos` (contador de dicas): `total`, `atual`, `estilo` (`barras` | `circulos`),
+    `rotulo` (barras, ex. "PASSO"), `titulo` (círculos, texto curto embaixo), `cor`,
+    `corAtiva`, `corFeito`, `x`, `y`, `tamanho`, `fonte`
+  - `rotulo` (etiqueta com linha apontando algo): `texto`, `x`, `y` (etiqueta), `alvoX`,
+    `alvoY` (para onde aponta), `cor`, `corTexto`, `fundo`, `borda`, `tamanho`, `fonte`
+  - `contador` (número contando): `de`, `ate`, `casas`, `prefixo`, `sufixo`, `duracaoConta`, `x`, `y`, `cor`, `tamanho`, `fonte`
+- **efeitos**: `efeito` (`flash` | `vinheta` | `confete` | `brilhos` | `grao` | `barras` de cinema),
+  `cor`, `quantidade`, `intensidade` (0–1: grão, vinheta, barras), `cores` (lista, confete)
 - **audio**: `arquivo` (precisa existir em "Mídia disponível" do `ver`; traga com a ação `midia`), `volume` (0–2), `fadeIn`, `fadeOut` (s),
   `corteInicio` (s: pula o começo do arquivo), `mudo`
 
 `animacao` (entrada): `fade`, `subir`, `descer`, `pop`, `deslizar`, `flutuar`, `girar`,
 `digitar` (só texto), `nenhuma`. Todo clipe some com um fade curto no fim.
 
+**Marcação nos textos e legendas:** `*palavra*` sai na `corDestaque` e `!palavra!` na
+`corAlerta`. Vale para várias palavras e pontuação dentro: `*SÓ HOJE!*`, `!CUIDADO.!`.
+
+## Cena 3D
+
+Três trilhas trabalham juntas e aparecem atrás das formas, textos e legendas:
+
+- **cena3d**: o cenário. `cenario` (base: `vazio` transparente, `estudio`, `ceu-aberto`; ou um
+  cenário de kit, ex. `palco` do kit de exemplo), as props próprias do cenário (veja `kits`) e o acabamento:
+  `desfoque` (0–1), `foco` (m), `bloom` (0–2), `grao` (0–0.2), `vinheta`, `aberracao`, `exposicao`.
+- **objetos3d**: `objeto` (base: `caixa`, `esfera`, `cilindro`, `cone`, `rosca`, `plano`,
+  `recorte` (imagem ou emoji em pé, sempre virado para a câmera), `modelo` (`arquivo` .glb
+  trazido com `midia`); ou um objeto de kit). Posição em metros: `x`, `y` (altura; 0 = chão),
+  `z`; `rotY`, `rotX`, `rotZ` (graus), `escala`, `cor`, `animacao` (`surgir`, `cair`, `girar`,
+  `flutuar`, `nenhuma`), `etiqueta` (texto preso ao objeto), `etiquetaCor`, `etiquetaDx`, `etiquetaDy`.
+- **camera**: um clipe por plano. `ponto` (câmera nomeada do cenário, ex. `geral`, ou o id de
+  um objeto para enquadrá-lo) ou `pos` `[x,y,z]` + `alvo` `[x,y,z]`; `fov`. Para mover durante o
+  clipe: `ponto2` ou `pos2`/`alvo2`, `fov2`, `movimento` (`suave`, `linear`, `entrada`, `saida`,
+  `corte`). Extras: `orbita` (graus girando em volta do alvo), `tremor` (0–1, câmera na mão),
+  `rolagem` (graus). Sem clipe de câmera, vale a câmera `inicial` do cenário.
+
+Use `olhar` com `{"tempo":...}` para conferir enquadramentos. A cena 3D aparece quando há
+clipe em `cena3d` ou `objetos3d` (sem cenário, o fundo fica transparente sobre a trilha fundo).
+
+## Legendas automáticas (`legendar`)
+
+Cria todas as legendas de uma vez, em blocos curtos (estilo `viral` por padrão: até 3
+palavras), e apaga as legendas automáticas anteriores. Três jeitos, do mais preciso ao mais simples:
+
+```
+{"trechos":[{"inicio":0.3,"fim":1.8,"blocos":["BATEU A","*FOME*?"]}, ...]}
+{"texto":"roteiro da narração inteiro","arquivo":"narracao.mp3"}     # acha a fala no áudio
+{"texto":"roteiro","inicio":0,"fim":15}                             # espalha por igual
+```
+
+Também aceita `palavras` (`[{texto,inicio,fim}]`, de uma transcrição), `estilo`,
+`palavrasPorLegenda`, `letrasPorLegenda`, `limiar` (dB, áudio baixo: -45) e `props`
+(aplicadas a todas, ex. `{"y":70}`). Quebre o roteiro em linhas para forçar quebras de bloco.
+
+## Kits
+
+Um kit é o estilo de uma série de vídeos: uma pasta em `kits/<id>/` com `kit.js` (formato,
+paleta, fontes, padrões das props, cenários e objetos 3D próprios) e um `GUIA.md`. O estúdio
+reconhece kits novos sozinho. Num vídeo com kit:
+
+- props que você não passa vêm dos padrões do kit (ex.: a fonte e as cores das legendas);
+- os cenários e objetos do kit aparecem pelo `id` (ex. `{"objeto":"letreiro"}`);
+- o `GUIA.md` diz a estrutura dos episódios e o que nunca fazer.
+
 ## Boas práticas
 
 - Dê `nome` claro aos clipes ("Título cena 1", "Fundo cena 2").
 - Mexa só nos seus clipes, a menos que sua tarefa diga outra coisa. A pessoa também pode
   editar à mão (aparece como "Você"); respeite o que ela mudou.
+- No vertical (9:16), deixe livres a faixa de cima (~0–8%) e a de baixo (~85–100%): os apps
+  põem botões ali. Legendas em y≈70–75.
 - Se um comando der erro, leia a mensagem e corrija; não repita igual.

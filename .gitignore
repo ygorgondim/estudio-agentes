@@ -8,5 +8,9 @@ historico.jsonl
 sessao.json
 estudio.config.json
 .claude/settings.local.json
+# kits são pessoais (estilos das suas séries); só o kit de exemplo vai para o repositório
+kits/*
+!kits/exemplo/
+src/kits.gerado.js
 .DS_Store
 Thumbs.db

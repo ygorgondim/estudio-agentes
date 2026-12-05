@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { COR_TRILHA, ICONE_TRILHA, ORDEM_VISUAL } from './esquema.js';
+import { COR_TRILHA, ICONE_TRILHA, ORDEM_VISUAL, TRILHAS_3D } from './esquema.js';
 import { arred, carregarPicos, distribuir, limitar, t1, tempoVideo, urlMidia } from './util.js';
 
 const ALTURA_LANE = 26;
@@ -69,6 +69,7 @@ export default function Timeline({
   }, []);
 
   const passo = [0.5, 1, 2, 5, 10, 15, 30, 60].find((p) => (largura / D) * p >= 38) || 60;
+  const tem3d = projeto.clipes.some((c) => TRILHAS_3D.includes(c.trilha));
   const cenas = projeto.clipes.filter((c) => c.trilha === 'fundo').sort((a, b) => a.inicio - b.inicio);
 
   // Arrastar a agulha (régua, cabeça da agulha ou área vazia das faixas)
@@ -167,7 +168,12 @@ export default function Timeline({
         <button onClick={() => adicionar('forma')}>◆ Forma</button>
         <button onClick={() => adicionar('fundo')}>▦ Fundo</button>
         <button onClick={() => adicionar('efeito')}>✦ Efeito</button>
+        <button onClick={() => adicionar('grafico')}>① Gráfico</button>
         <button onClick={() => adicionar('audio')}>♪ Áudio</button>
+        <span className="tl-barra-sep" />
+        <button onClick={() => adicionar('cena3d')} title="Cenário 3D">⛰ Cena 3D</button>
+        <button onClick={() => adicionar('objeto3d')} title="Objeto 3D">⬢ Objeto</button>
+        <button onClick={() => adicionar('camera')} title="Movimento de câmera 3D">⌖ Câmera</button>
         <span className="tl-barra-esp" />
         <button onClick={desfazer} title="Desfazer (Ctrl+Z)">↶</button>
         <button onClick={refazer} title="Refazer (Ctrl+Shift+Z)">↷</button>
@@ -193,10 +199,12 @@ export default function Timeline({
           {ORDEM_VISUAL.map((tid) => {
             const trilha = projeto.trilhas.find((t) => t.id === tid);
             if (!trilha) return null;
+            // trilhas 3D só aparecem quando o vídeo usa 3D
+            if (TRILHAS_3D.includes(tid) && !tem3d) return null;
             const clipes = projeto.clipes.filter((c) => c.trilha === tid);
             const { lane, total } = distribuir(clipes);
             const todosOcultos = clipes.length > 0 && clipes.every((c) => c.oculto);
-            const tipoNovo = { formas: 'forma', personagens: 'emoji', texto: 'texto', legendas: 'legenda', efeitos: 'efeito', fundo: 'fundo', audio: 'audio' }[tid];
+            const tipoNovo = { formas: 'forma', personagens: 'emoji', texto: 'texto', legendas: 'legenda', efeitos: 'efeito', fundo: 'fundo', audio: 'audio', graficos: 'grafico', cena3d: 'cena3d', objetos3d: 'objeto3d', camera: 'camera' }[tid];
             return (
               <div className="tl-linha" key={tid} style={{ height: total * ALTURA_LANE + 6 }}>
                 <div className="tl-rotulo">

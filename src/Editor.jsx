@@ -6,6 +6,8 @@ import Inspetor from './Inspetor.jsx';
 import Selecao from './Selecao.jsx';
 import { Atividade, PainelAgentes, Registro } from './Paineis.jsx';
 import { ARRASTAVEL, EXT_AUDIO, EXT_IMAGEM, NOME_TIPO, NOVOS } from './esquema.js';
+
+const FORMATOS = { '16:9': 'horizontal', '9:16': 'vertical', '1:1': 'quadrado', '4:5': 'retrato' };
 import { HUMANO, acao, arred, baseMidia, carregarPicos, enviarArquivo, escolherArquivo, esperar, lerPref, limitar, salvarPref, t1, tempoVideo, urlExport, usarVideo } from './util.js';
 
 const jitter = () => (Math.random() - 0.5) * 10;
@@ -39,7 +41,9 @@ function descrever(ev) {
     case 'novo':
       return `criou o vídeo "${ev.titulo ?? ev.projeto?.titulo ?? ''}" (${ev.duracao ?? ev.projeto?.duracao ?? '?'}s)`;
     case 'meta':
-      return `ajustou o vídeo: "${ev.titulo ?? ev.projeto?.titulo ?? ''}", ${ev.duracao ?? ev.projeto?.duracao ?? '?'}s`;
+      return `ajustou o vídeo: "${ev.titulo ?? ev.projeto?.titulo ?? ''}", ${ev.duracao ?? ev.projeto?.duracao ?? '?'}s${ev.formato ? ` · ${ev.formato}` : ''}${ev.kit ? ` · kit ${ev.kit}` : ''}`;
+    case 'legendar':
+      return `❝ legendou a narração: ${ev.n} legendas (${t1(ev.de || 0)}–${t1(ev.ate || 0)})`;
     case 'adicionar':
       return `adicionou ${NOME_TIPO[c.tipo]} "${c.nome}" em ${c.trilha} · ${t1(c.inicio)}–${t1(c.inicio + c.duracao)}`;
     case 'alterar': {
@@ -105,6 +109,13 @@ export default function Editor({ video, voltar, ativo }) {
   const [tituloEd, setTituloEd] = useState(null);
   const [erroCarga, setErroCarga] = useState(null);
   const propsVideo = useMemo(() => ({ projeto, midiaBase: baseMidia(video) }), [projeto, video]);
+  const [kits, setKits] = useState([]);
+  useEffect(() => {
+    fetch('/api/kits')
+      .then((r) => r.json())
+      .then((r) => setKits((r.kits || []).filter((k) => !k.erro)))
+      .catch(() => {});
+  }, []);
 
   const playerRef = useRef(null);
   const telaRef = useRef(null);
@@ -146,7 +157,7 @@ export default function Editor({ video, voltar, ativo }) {
   }, []);
 
   const addLog = useCallback((ev) => {
-    setLog((l) => [...l.slice(-499), { seq: ev.seq, ts: ev.ts, agente: ev.agente, acao: ev.acao, texto: descrever(ev) }]);
+    setLog((l) => (l.some((x) => x.seq === ev.seq) ? l : [...l.slice(-499), { seq: ev.seq, ts: ev.ts, agente: ev.agente, acao: ev.acao, texto: descrever(ev) }]));
   }, []);
 
   // ---------- edição manual ----------
@@ -319,6 +330,7 @@ export default function Editor({ video, voltar, ativo }) {
       case 'criar':
       case 'novo':
       case 'meta':
+      case 'legendar':
       case 'desfazer':
       case 'refazer':
         setProjeto(ev.projeto);
@@ -402,6 +414,17 @@ export default function Editor({ video, voltar, ativo }) {
           if (r) await mover(agente, { x: r.left + (ev.tempo / projetoRef.current.duracao) * r.width, y: r.top + r.height / 2 }, vel);
           if (seguirRef.current && (modoReplay.current || Date.now() - ultimaInteracao.current > 4000)) irPara(ev.tempo || 0);
         }
+        break;
+      }
+      case 'legendar': {
+        status(agente, 'editando', `legendando (${ev.n} legendas)`);
+        await mover(agente, posFaixa('legendas', ev.de || 0), vel);
+        await clicar(agente, vel);
+        setCursor(agente, { arrastando: true });
+        await mover(agente, posFaixa('legendas', ev.ate || 0), vel * 1.5);
+        setCursor(agente, { arrastando: false });
+        aplicar(ev);
+        if (seguirRef.current && (modoReplay.current || Date.now() - ultimaInteracao.current > 4000)) irPara((ev.de || 0) + 0.3);
         break;
       }
       case 'criar':
@@ -540,13 +563,20 @@ export default function Editor({ video, voltar, ativo }) {
     if (ev.acao === 'alterar' && (pendentes.current[id] || arrastandoRef.current === id || Date.now() - ultimaEdicaoLocal.current < 700)) {
       // já está aplicado localmente; evita "voltar" o que você está digitando
     } else aplicar(ev);
-    if (['criar', 'novo', 'desfazer', 'refazer'].includes(ev.acao)) pendentes.current = {};
+    if (['criar', 'novo', 'desfazer', 'refazer', 'legendar'].includes(ev.acao)) pendentes.current = {};
     reconciliar();
   };
 
   const receber = (ev) => {
     if (ev.tipo === 'exportacao') {
       if (ev.video === video) setExportacao(ev);
+      return;
+    }
+    if (ev.tipo === 'kits') {
+      fetch('/api/kits')
+        .then((r) => r.json())
+        .then((r) => setKits((r.kits || []).filter((k) => !k.erro)))
+        .catch(() => {});
       return;
     }
     if (ev.tipo || ev.video !== video) return; // outros vídeos / avisos da biblioteca
@@ -891,7 +921,24 @@ export default function Editor({ video, voltar, ativo }) {
               onBlur={(e) => Number(e.target.value) !== D && salvarMeta({ duracao: Number(e.target.value) })}
               onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
             />
-            s · {projeto.largura}×{projeto.altura}
+            s ·{' '}
+            <select className="sel-topo" value={projeto.formato || '16:9'} title={`${projeto.largura}×${projeto.altura}`} onChange={(e) => salvarMeta({ formato: e.target.value })}>
+              {Object.entries(FORMATOS).map(([id, f]) => (
+                <option key={id} value={id}>
+                  {id} · {f}
+                </option>
+              ))}
+            </select>
+            {(kits.length > 0 || projeto.kit) && (
+              <select className="sel-topo" value={projeto.kit || ''} title="Kit da série (estilos, cenários e objetos prontos)" onChange={(e) => salvarMeta({ kit: e.target.value || null })}>
+                <option value="">sem kit</option>
+                {kits.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    kit: {k.nome}
+                  </option>
+                ))}
+              </select>
+            )}
           </span>
         </div>
         <div className="topo-dir">
@@ -947,7 +994,7 @@ export default function Editor({ video, voltar, ativo }) {
 
         <section className="centro">
           <div className="palco">
-            <div className={`tela ${replay.ativo ? 'em-replay' : ''}`} ref={telaRef}>
+            <div className={`tela ${replay.ativo ? 'em-replay' : ''}`} ref={telaRef} style={{ '--ar': projeto.largura / projeto.altura }}>
               <Player
                 ref={playerRef}
                 component={Video}
@@ -1013,6 +1060,7 @@ export default function Editor({ video, voltar, ativo }) {
               duplicar={duplicar}
               irPara={irPara}
               ultimaMudanca={clipeInspetor && mudancas[clipeInspetor.id]}
+              projeto={projeto}
               agentes={agentes}
               enviarMidia={enviarMidia}
             />

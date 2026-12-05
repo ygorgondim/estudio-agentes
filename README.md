@@ -13,7 +13,16 @@ para editar tudo à mão e exportar em MP4.
   gráfico de atividade e **replay** da edição inteira (1×–8×).
 - **Edição manual**: arrastar objetos na prévia, redimensionar pelos cantos, mover e aparar clipes
   na timeline, editar textos, cores, áudio e legendas no painel Propriedades. `Ctrl+Z` desfaz.
-- **Exportar**: MP4 1920×1080 (H.264 + áudio).
+- **Formatos**: 16:9 (1920×1080), vertical 9:16 (Reels, TikTok, Shorts), 1:1 e 4:5.
+- **Legendas automáticas**: estilo viral (palavras grandes, pop, palavra falada em destaque),
+  sincronizadas pelo áudio da narração ou por trechos marcados. `*palavra*` destaca, `!palavra!` alerta.
+- **Gráficos**: contador de passos/dicas, rótulos com linha apontando algo, números contando.
+- **Cena 3D**: cenários, objetos (primitivas, recortes 2D em pé, modelos .glb), câmera com
+  movimentos (órbita, câmera na mão, trocas de plano), etiquetas presas aos objetos e
+  acabamento de cinema (desfoque, bloom, grão, vinheta). Mistura 2D e 3D no mesmo vídeo.
+- **Kits**: o estilo de cada série de vídeos (fontes, cores, cenários, personagens) num pacote
+  que o estúdio reconhece sozinho. Veja abaixo.
+- **Exportar**: MP4 (H.264 + áudio) no formato do vídeo.
 
 ## Instalar num computador
 
@@ -52,6 +61,20 @@ e põe o atalho **Estúdio de Agentes** na área de trabalho.
 Para usar suas músicas, logos e fotos: botões **Áudio**/**Imagem** no editor, ou diga o caminho
 do arquivo no pedido ao Claude.
 
+## Kits: o estilo de cada série
+
+Se você faz uma série de vídeos com cara própria, empacote o estilo num **kit**: uma pasta
+`kits/<nome>/` com um `kit.js` (formato, paleta, fontes, padrões das legendas e gráficos,
+cenários e personagens 3D) e um `GUIA.md` (como são os episódios). O estúdio reconhece kits
+novos sozinho, sem reiniciar; ao criar um vídeo, escolha o kit e tudo já sai no estilo da série.
+
+- `kits/exemplo/` é um kit comentado para copiar.
+- O jeito mais fácil: mostre ao Claude um vídeo ou projeto da série e peça
+  `/video cria um kit para a minha série X`.
+- `node agente.mjs kits` lista os kits carregados (e mostra erros).
+- **Seus kits não vão para o GitHub**: o `.gitignore` só inclui o `kits/exemplo`. Para levá-los
+  a outros computadores, aponte a pasta de kits para a nuvem (abaixo).
+
 ## Sincronizar os vídeos entre computadores
 
 O código vai pelo GitHub; os **vídeos não** (mídia e MP4 pesam). Para ter os mesmos vídeos em
@@ -59,7 +82,10 @@ todas as máquinas, aponte a pasta dos vídeos para o OneDrive / Google Drive / 
 `estudio.config.exemplo.json` para `estudio.config.json` e ajuste o caminho:
 
 ```json
-{ "pastaVideos": "C:/Users/SEU_USUARIO/OneDrive/estudio-videos" }
+{
+  "pastaVideos": "C:/Users/SEU_USUARIO/OneDrive/estudio-videos",
+  "pastaKits": "C:/Users/SEU_USUARIO/OneDrive/estudio-kits"
+}
 ```
 
 Reinicie o estúdio. Evite editar o mesmo vídeo em dois computadores ao mesmo tempo.
@@ -73,8 +99,8 @@ npm install
 
 ## Para quem mexe no código
 
-- `servidor/agentes.mjs`: servidor (biblioteca, ações, tempo real via SSE, exportação)
-- `src/`: app React (Biblioteca, Editor, Timeline, Inspetor, Seleção) e a composição Remotion (`Video.jsx`)
+- `servidor/agentes.mjs`: servidor (biblioteca, ações, tempo real via SSE, exportação) · `kits.mjs`: kits · `legendar.mjs`: legendas automáticas
+- `src/`: app React (Biblioteca, Editor, Timeline, Inspetor, Seleção), a composição Remotion (`Video.jsx`) e a cena 3D (`Cena3D.jsx`, three.js)
 - `agente.mjs`: linha de comando dos agentes · `AGENTES.md`: guia das ações · `CLAUDE.md`: como o Claude monta a equipe
 - `npm run dev`: só o servidor de desenvolvimento, sem abrir o navegador
 

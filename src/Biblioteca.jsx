@@ -17,13 +17,13 @@ function Miniatura({ v }) {
   return (
     <Thumbnail
       component={Video}
-      inputProps={{ projeto: p, midiaBase: baseMidia(v.slug), semAudio: true }}
+      inputProps={{ projeto: p, midiaBase: baseMidia(v.slug), semAudio: true, miniatura: true }}
       compositionWidth={p.largura}
       compositionHeight={p.altura}
       durationInFrames={total}
       fps={p.fps}
       frameToDisplay={Math.min(total - 1, Math.round(p.fps * Math.min(2.5, p.duracao * 0.3)))}
-      style={{ width: '100%', height: '100%' }}
+      style={p.largura / p.altura < 16 / 9 - 0.01 ? { height: '100%', width: 'auto', aspectRatio: `${p.largura} / ${p.altura}` } : { width: '100%', height: '100%' }}
     />
   );
 }
@@ -59,6 +59,8 @@ function Cartao({ v, ativo, exportando, abrir, avisar, pedirApagar }) {
           {v.titulo}
         </div>
         <div className="cartao-meta">
+          {v.formato && v.formato !== '16:9' ? `${v.formato} · ` : ''}
+          {v.kit ? `kit ${v.kit} · ` : ''}
           {v.clipes} clipes · editado {haQuanto(v.atualizado)}
         </div>
         <div className="cartao-rodape">
@@ -89,13 +91,34 @@ function Cartao({ v, ativo, exportando, abrir, avisar, pedirApagar }) {
   );
 }
 
+const FORMATOS = [
+  ['16:9', 'Horizontal 16:9', 'YouTube, apresentações'],
+  ['9:16', 'Vertical 9:16', 'Reels, TikTok, Shorts'],
+  ['1:1', 'Quadrado 1:1', 'feed'],
+  ['4:5', 'Retrato 4:5', 'feed'],
+];
+
 function NovoVideo({ fechar, abrir, avisar }) {
   const [titulo, setTitulo] = useState('');
   const [duracao, setDuracao] = useState(15);
+  const [formato, setFormato] = useState('16:9');
+  const [kit, setKit] = useState('');
+  const [kits, setKits] = useState([]);
+  useEffect(() => {
+    fetch('/api/kits')
+      .then((r) => r.json())
+      .then((r) => setKits((r.kits || []).filter((k) => !k.erro)))
+      .catch(() => {});
+  }, []);
+  const escolherKit = (id) => {
+    setKit(id);
+    const k = kits.find((x) => x.id === id);
+    if (k?.formato) setFormato(k.formato);
+  };
   const criar = async (e) => {
     e.preventDefault();
     try {
-      const r = await post('/api/videos/criar', { titulo: titulo.trim() || 'Sem título', duracao: Number(duracao) || 15 });
+      const r = await post('/api/videos/criar', { titulo: titulo.trim() || 'Sem título', duracao: Number(duracao) || 15, formato, kit: kit || undefined });
       fechar();
       abrir(r.video);
     } catch (err) {
@@ -115,6 +138,34 @@ function NovoVideo({ fechar, abrir, avisar }) {
           Duração (segundos)
           <input type="number" min={1} max={600} value={duracao} onChange={(e) => setDuracao(e.target.value)} />
         </label>
+        <div className="campo-novo">
+          Formato
+          <div className="formatos">
+            {FORMATOS.map(([id, nome, uso]) => {
+              const [a, b] = id.split(':').map(Number);
+              return (
+                <button type="button" key={id} className={`formato ${formato === id ? 'on' : ''}`} onClick={() => setFormato(id)} title={uso}>
+                  <i style={{ aspectRatio: `${a} / ${b}`, [a >= b ? 'width' : 'height']: 34 }} />
+                  <span>{nome}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {kits.length > 0 && (
+          <label className="campo-novo">
+            Kit da série
+            <select value={kit} onChange={(e) => escolherKit(e.target.value)}>
+              <option value="">nenhum</option>
+              {kits.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.nome}
+                </option>
+              ))}
+            </select>
+            {kit && <small className="kit-desc">{kits.find((k) => k.id === kit)?.descricao}</small>}
+          </label>
+        )}
         <div className="modal-acoes">
           <button type="button" className="botao" onClick={fechar}>
             Cancelar

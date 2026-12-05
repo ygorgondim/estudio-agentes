@@ -2,8 +2,35 @@
 // Cada elemento visível leva data-clipe="<id>" para o editor poder selecioná-lo.
 import React, { createContext, useContext } from 'react';
 import { AbsoluteFill, Audio, Img, Sequence, interpolate, random, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { registrarFonteLocal, usarFonte } from './fontes.js';
+import { KITS } from './kits.gerado.js';
+import { Camada3D } from './Cena3D.jsx';
 
-const ORDEM = ['fundo', 'formas', 'personagens', 'texto', 'legendas', 'efeitos'];
+const ORDEM = ['fundo', 'cena3d', 'objetos3d', 'camera', 'formas', 'personagens', 'texto', 'graficos', 'legendas', 'efeitos'];
+const TRILHAS_3D = ['cena3d', 'objetos3d', 'camera'];
+const DESTAQUE_PADRAO = '#FFD23F';
+const ALERTA_PADRAO = '#FF4D4D';
+
+// Marcação nos textos: *palavra* = cor de destaque, !palavra! = cor de alerta.
+// Só conta quando a marca começa no início ou depois de um espaço ("Cuidado!" continua normal).
+const RE_MARCA = /(^|\s)(?:\*([^*\s][^*]*?)\*|!([^!\s][^!]*?)!)(?=[\s.,;:?!…"»”)]|$)/g;
+export function partesMarcadas(texto) {
+  const out = [];
+  let ultimo = 0;
+  texto = String(texto);
+  texto.replace(RE_MARCA, (m, antes, dest, alerta, pos) => {
+    const ini = pos + antes.length;
+    if (ini > ultimo) out.push({ t: texto.slice(ultimo, ini) });
+    out.push({ t: dest ?? alerta, tipo: dest != null ? 'destaque' : 'alerta' });
+    ultimo = pos + m.length;
+    return m;
+  });
+  if (ultimo < texto.length) out.push({ t: texto.slice(ultimo) });
+  return out;
+}
+function TextoMarcado({ texto, corDestaque = DESTAQUE_PADRAO, corAlerta = ALERTA_PADRAO }) {
+  return partesMarcadas(texto).map((p, i) => (p.tipo ? <span key={i} style={{ color: p.tipo === 'destaque' ? corDestaque : corAlerta }}>{p.t}</span> : <React.Fragment key={i}>{p.t}</React.Fragment>));
+}
 const FONTE = "'Inter', 'Segoe UI', system-ui, sans-serif";
 // Endereço da pasta de mídia do vídeo (no editor: /v/<slug>/midia/; na exportação: http://localhost:<porta>/v/<slug>/midia/)
 const BaseMidia = createContext('/midia/');
@@ -95,7 +122,9 @@ function Personagem({ id, props, duracaoFrames }) {
 }
 
 function Texto({ id, props, duracaoFrames }) {
-  const { texto = 'Texto', cor = '#ffffff', tamanho = 96, peso = 800, x = 50, y = 50, animacao = 'subir', alinhamento = 'center', largura = 1500, fundo, destaque } = props;
+  const { width: W } = useVideoConfig();
+  const { texto = 'Texto', cor = '#ffffff', tamanho = 96, peso = 800, x = 50, y = 50, animacao = 'subir', alinhamento = 'center', largura = Math.round(W * 0.8), fundo, destaque, fonte, maiusculas, contorno, corDestaque, corAlerta } = props;
+  const familia = usarFonte(fonte);
   const { frame, fps, entrada, saida } = useEntradaSaida(duracaoFrames, animacao);
   let conteudo = String(texto);
   let anim = transformDe(animacao, entrada, frame, fps);
@@ -104,7 +133,7 @@ function Texto({ id, props, duracaoFrames }) {
     conteudo = conteudo.slice(0, n);
     anim = {};
   }
-  let render = conteudo;
+  let render = <TextoMarcado texto={conteudo} corDestaque={corDestaque} corAlerta={corAlerta} />;
   if (destaque && destaque.palavra && conteudo.includes(destaque.palavra)) {
     const [a, ...resto] = conteudo.split(destaque.palavra);
     render = (
@@ -122,50 +151,323 @@ function Texto({ id, props, duracaoFrames }) {
           data-clipe={id}
           style={{
             display: 'inline-block',
-            fontFamily: FONTE,
+            fontFamily: familia || FONTE,
             fontSize: tamanho,
             fontWeight: peso,
             color: cor,
             textAlign: alinhamento,
             lineHeight: 1.08,
-            letterSpacing: '-0.02em',
+            letterSpacing: familia ? '0' : '-0.02em',
             whiteSpace: 'pre-wrap',
+            textTransform: maiusculas ? 'uppercase' : undefined,
+            ...(contorno ? { WebkitTextStroke: `${Math.max(2, tamanho * 0.09)}px ${contorno === true ? '#000' : contorno}`, paintOrder: 'stroke fill' } : {}),
             ...(fundo ? { background: fundo, padding: '0.25em 0.5em', borderRadius: '0.4em' } : {}),
           }}
         >
-          {render || '​'}
+          {conteudo ? render : '​'}
         </div>
       </div>
     </Posicionado>
   );
 }
 
-function Legenda({ id, props, duracaoFrames }) {
-  const { texto = 'Legenda', cor = '#ffffff', fundo = 'rgba(0,0,0,0.65)', tamanho = 48, y = 88, peso = 600 } = props;
+function Legenda(props) {
+  return (props.props.estilo || 'caixa') === 'viral' ? <LegendaViral {...props} /> : <LegendaCaixa {...props} />;
+}
+
+function LegendaCaixa({ id, props, duracaoFrames }) {
+  const { width: W } = useVideoConfig();
+  const { texto = 'Legenda', cor = '#ffffff', fundo = 'rgba(0,0,0,0.65)', tamanho = 48, y = 88, peso = 600, fonte, corDestaque, corAlerta } = props;
+  const familia = usarFonte(fonte);
   const frame = useCurrentFrame();
   const o = interpolate(frame, [0, 5, duracaoFrames - 5, duracaoFrames], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
-    <Posicionado x={50} y={y} style={{ opacity: o, width: 1700, textAlign: 'center' }}>
+    <Posicionado x={50} y={y} style={{ opacity: o, width: Math.round(W * 0.9), textAlign: 'center' }}>
       <span
         data-clipe={id}
-        style={{ display: 'inline-block', fontFamily: FONTE, fontSize: tamanho, fontWeight: peso, color: cor, background: fundo, padding: '0.2em 0.55em', borderRadius: 10, lineHeight: 1.3, whiteSpace: 'pre-wrap' }}
+        style={{ display: 'inline-block', fontFamily: familia || FONTE, fontSize: tamanho, fontWeight: peso, color: cor, background: fundo, padding: '0.2em 0.55em', borderRadius: 10, lineHeight: 1.3, whiteSpace: 'pre-wrap' }}
       >
-        {texto || '​'}
+        {texto ? <TextoMarcado texto={texto} corDestaque={corDestaque} corAlerta={corAlerta} /> : '​'}
       </span>
+    </Posicionado>
+  );
+}
+
+// Legenda de vídeo curto: palavras grandes, contorno grosso, pop na entrada e a palavra falada em destaque.
+function LegendaViral({ id, props, duracaoFrames }) {
+  const { width: W, height: H, fps } = useVideoConfig();
+  const frame = useCurrentFrame();
+  const base = Math.min(W, H);
+  const {
+    texto = 'Legenda',
+    cor = '#ffffff',
+    tamanho = Math.round(base * 0.085),
+    y = H > W ? 72 : 80,
+    peso = 900,
+    fonte = 'Montserrat',
+    maiusculas = true,
+    contorno = '#000000',
+    sombra = true,
+    corDestaque = DESTAQUE_PADRAO,
+    corAlerta = ALERTA_PADRAO,
+    corFalada,
+    revelar = false,
+    tempos,
+    fundo,
+    largura = Math.round(W * 0.86),
+  } = props;
+  const familia = usarFonte(fonte);
+  const t = frame / fps;
+  const pop = spring({ frame, fps, config: { damping: 12, stiffness: 220, mass: 0.6 } });
+  const saida = interpolate(frame, [duracaoFrames - 3, duracaoFrames], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  // palavras com marcação, na ordem
+  const palavras = [];
+  for (const p of partesMarcadas(String(texto))) for (const w of p.t.split(/(\s+)/)) if (w) palavras.push({ w, tipo: p.tipo, espaco: /^\s+$/.test(w) });
+  let n = -1;
+  const ativa = Array.isArray(tempos) ? tempos.reduce((a, ti, i) => (t >= ti ? i : a), 0) : -1;
+  return (
+    <Posicionado x={50} y={y} style={{ width: largura, textAlign: 'center', opacity: saida }}>
+      <div
+        data-clipe={id}
+        style={{
+          display: 'inline-block',
+          fontFamily: familia || FONTE,
+          fontSize: tamanho,
+          fontWeight: peso,
+          lineHeight: 1.05,
+          color: cor,
+          textTransform: maiusculas ? 'uppercase' : undefined,
+          transform: `scale(${0.82 + 0.18 * pop})`,
+          ...(contorno ? { WebkitTextStroke: `${Math.max(3, tamanho * 0.12)}px ${contorno}`, paintOrder: 'stroke fill' } : {}),
+          textShadow: sombra ? `0 ${tamanho * 0.08}px ${tamanho * 0.2}px rgba(0,0,0,0.55)` : undefined,
+          ...(fundo ? { background: fundo, padding: '0.12em 0.4em', borderRadius: '0.2em' } : {}),
+          whiteSpace: 'pre-wrap',
+        }}
+      >
+        {palavras.map((p, i) => {
+          if (p.espaco) return <React.Fragment key={i}> </React.Fragment>;
+          n += 1;
+          const k = n;
+          const falada = ativa === k;
+          const ti = Array.isArray(tempos) ? tempos[k] ?? 0 : 0;
+          const visivel = !revelar || !Array.isArray(tempos) || t >= ti;
+          const corP = p.tipo === 'destaque' ? corDestaque : p.tipo === 'alerta' ? corAlerta : falada && corFalada ? corFalada : undefined;
+          const s = falada && Array.isArray(tempos) && tempos.length > 1 ? 1.06 : 1;
+          return (
+            <span key={i} style={{ display: 'inline-block', margin: '0 0.09em', color: corP, opacity: visivel ? 1 : 0, transform: `scale(${s})`, transformOrigin: '50% 80%' }}>
+              {p.w}
+            </span>
+          );
+        })}
+      </div>
+    </Posicionado>
+  );
+}
+
+// Gráficos: contador de passos, rótulo com linha apontando algo e contador numérico.
+function Grafico(p) {
+  const g = p.props.grafico || 'passos';
+  if (g === 'rotulo') return <Rotulo {...p} />;
+  if (g === 'contador') return <Contador {...p} />;
+  return <Passos {...p} />;
+}
+
+function Passos({ id, props, duracaoFrames }) {
+  const { width: W, height: H } = useVideoConfig();
+  const base = Math.min(W, H);
+  const { total = 5, atual = 1, rotulo = 'PASSO', x = 50, y = H > W ? 9 : 10, cor = '#ffffff', corAtiva = DESTAQUE_PADRAO, tamanho = Math.round(base * 0.045), fonte = 'Montserrat', mostrarNumero = true, estilo = 'barras' } = props;
+  const familia = usarFonte(fonte);
+  if (estilo === 'circulos') return <PassosCirculos id={id} props={props} duracaoFrames={duracaoFrames} />;
+  const { frame, fps, entrada, saida } = useEntradaSaida(duracaoFrames, 'descer');
+  const enche = interpolate(frame, [6, 22], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const n = Math.max(1, Math.min(20, Math.round(total)));
+  const larg = tamanho * 1.6;
+  return (
+    <Posicionado x={x} y={y} style={{ opacity: saida }}>
+      <div data-clipe={id} style={{ ...transformDe('descer', entrada, frame, fps), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tamanho * 0.3, fontFamily: familia || FONTE }}>
+        {mostrarNumero && (
+          <div style={{ fontSize: tamanho, fontWeight: 800, color: cor, letterSpacing: '0.06em', textShadow: '0 3px 12px rgba(0,0,0,0.5)', whiteSpace: 'nowrap' }}>
+            {rotulo ? `${rotulo} ` : ''}
+            <span style={{ color: corAtiva }}>{atual}</span>
+            <span style={{ opacity: 0.7 }}>/{n}</span>
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: tamanho * 0.22 }}>
+          {Array.from({ length: n }).map((_, i) => {
+            const k = i + 1;
+            const f = k < atual ? 1 : k === atual ? enche : 0;
+            return (
+              <div key={i} style={{ width: larg, height: tamanho * 0.26, borderRadius: tamanho, background: 'rgba(255,255,255,0.25)', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.35)' }}>
+                <div style={{ width: `${f * 100}%`, height: '100%', background: k === atual ? corAtiva : cor }} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Posicionado>
+  );
+}
+
+// contador em círculos: feitos com ✓, o atual em destaque e um título curto embaixo
+function PassosCirculos({ id, props, duracaoFrames }) {
+  const { width: W, height: H, fps } = useVideoConfig();
+  const frame = useCurrentFrame();
+  const u = Math.min(W, H) / 1080;
+  const { total = 5, atual = 1, titulo, x = 50, y = H > W ? 13.5 : 12, corAtiva = DESTAQUE_PADRAO, corFeito = '#FFC14D', fonte = 'Montserrat', fonteTitulo, corTitulo, escala = 1, entrada = true } = props;
+  const familia = usarFonte(fonte);
+  const famTitulo = usarFonte(fonteTitulo || fonte);
+  const n = Math.max(1, Math.min(12, Math.round(total)));
+  const r = 44 * u * escala;
+  const gap = 118 * u * escala;
+  const saida = interpolate(frame, [duracaoFrames - 6, duracaoFrames], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const voltaAtras = (k) => { k = Math.min(1, Math.max(0, k)); const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  const t = frame / fps;
+  const la = Math.min(1, Math.max(0, (t - 0.15) / 0.2));
+  return (
+    <Posicionado x={x} y={y} style={{ opacity: saida }}>
+      <div data-clipe={id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22 * u * escala }}>
+        <div style={{ display: 'flex', gap: gap - 2 * r }}>
+          {Array.from({ length: n }).map((_, i) => {
+            const k = i + 1;
+            const atualK = k === atual;
+            const feito = k < atual;
+            const a = entrada ? voltaAtras((t - 0.05 * i) / 0.35) : 1;
+            const pop = atualK ? 1 + 0.18 * Math.max(0, 1 - t / 0.25) : 1;
+            return (
+              <div
+                key={i}
+                style={{
+                  width: 2 * r,
+                  height: 2 * r,
+                  borderRadius: '50%',
+                  transform: `scale(${a * pop})`,
+                  background: atualK ? corAtiva : feito ? `${corFeito}e6` : 'rgba(10,18,32,.55)',
+                  border: `${4 * u}px solid ${atualK ? corAtiva : feito ? corFeito : 'rgba(255,255,255,.7)'}`,
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontFamily: familia || FONTE,
+                  fontWeight: 800,
+                  fontSize: 52 * u * escala,
+                  color: atualK || feito ? '#1a0d02' : '#fff',
+                  boxShadow: '0 4px 16px rgba(0,0,0,.5)',
+                }}
+              >
+                {feito ? '✓' : k}
+              </div>
+            );
+          })}
+        </div>
+        {titulo && (
+          <div style={{ opacity: la, fontFamily: famTitulo || FONTE, fontWeight: 500, fontSize: 30 * u * escala, letterSpacing: '0.12em', color: corTitulo || corFeito, textShadow: '0 2px 12px rgba(0,0,0,.7)', whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{titulo}</div>
+        )}
+      </div>
+    </Posicionado>
+  );
+}
+
+function Rotulo({ id, props, duracaoFrames }) {
+  const { width: W, height: H } = useVideoConfig();
+  const base = Math.min(W, H);
+  const { texto = 'Rótulo', x = 70, y = 30, alvoX = 50, alvoY = 50, cor = DESTAQUE_PADRAO, corTexto = '#111111', fundo, borda, tamanho = Math.round(base * 0.04), fonte = 'Montserrat', maiusculas = true, ponto = true } = props;
+  const familia = usarFonte(fonte);
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const linha = interpolate(frame, [0, 10], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const pop = spring({ frame: frame - 6, fps, config: { damping: 11, stiffness: 200 } });
+  const saida = interpolate(frame, [duracaoFrames - 6, duracaoFrames], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const ax = (alvoX / 100) * W;
+  const ay = (alvoY / 100) * H;
+  const tx = (x / 100) * W;
+  const ty = (y / 100) * H;
+  const comp = Math.hypot(tx - ax, ty - ay);
+  const pulso = 1 + 0.25 * Math.sin(frame / 5);
+  return (
+    <AbsoluteFill style={{ pointerEvents: 'none', opacity: saida }}>
+      <svg width={W} height={H} style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
+        <line x1={ax} y1={ay} x2={tx} y2={ty} stroke={cor} strokeWidth={Math.max(3, base * 0.004)} strokeDasharray={comp} strokeDashoffset={comp * (1 - linha)} strokeLinecap="round" />
+        {ponto && <circle cx={ax} cy={ay} r={base * 0.011 * pulso} fill={cor} stroke="#000" strokeOpacity={0.35} strokeWidth={2} />}
+      </svg>
+      <div style={{ position: 'absolute', left: tx, top: ty, transform: `translate(-50%, -50%) scale(${pop})` }}>
+        <div
+          data-clipe={id}
+          style={{
+            pointerEvents: 'auto',
+            fontFamily: familia || FONTE,
+            fontSize: tamanho,
+            fontWeight: 800,
+            color: corTexto,
+            background: fundo || cor,
+            padding: '0.25em 0.6em',
+            borderRadius: borda ? '1em' : '0.35em',
+            border: borda ? `${Math.max(2, tamanho * 0.05)}px solid ${borda}` : undefined,
+            whiteSpace: 'nowrap',
+            letterSpacing: '0.03em',
+            textTransform: maiusculas ? 'uppercase' : undefined,
+            boxShadow: '0 6px 20px rgba(0,0,0,0.4)',
+          }}
+        >
+          {texto}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+function Contador({ id, props, duracaoFrames }) {
+  const { width: W, height: H } = useVideoConfig();
+  const { de = 0, ate = 100, casas = 0, prefixo = '', sufixo = '', x = 50, y = 50, cor = '#ffffff', tamanho = Math.round(Math.min(W, H) * 0.14), fonte = 'Montserrat', peso = 900, duracaoConta } = props;
+  const familia = usarFonte(fonte);
+  const { frame, fps, entrada, saida } = useEntradaSaida(duracaoFrames, 'pop');
+  const fimConta = Math.max(2, Math.round((duracaoConta ?? Math.min(1.5, (duracaoFrames / fps) * 0.7)) * fps));
+  const k = interpolate(frame, [0, fimConta], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: (v) => 1 - Math.pow(1 - v, 3) });
+  const valor = (de + (ate - de) * k).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return (
+    <Posicionado x={x} y={y} style={{ opacity: saida }}>
+      <div data-clipe={id} style={{ ...transformDe('pop', entrada, frame, fps), fontFamily: familia || FONTE, fontSize: tamanho, fontWeight: peso, color: cor, whiteSpace: 'nowrap', textShadow: '0 6px 24px rgba(0,0,0,0.45)', fontVariantNumeric: 'tabular-nums' }}>
+        {prefixo}
+        {valor}
+        {sufixo}
+      </div>
     </Posicionado>
   );
 }
 
 function Efeito({ id, props }) {
   const frame = useCurrentFrame();
-  const { efeito = 'flash', cor = '#ffffff', quantidade = 80 } = props;
+  const { efeito = 'flash', cor = '#ffffff', quantidade = 80, intensidade } = props;
+  const { width: W, height: H } = useVideoConfig();
   const base = { pointerEvents: 'none' };
+  if (efeito === 'grao') {
+    const k = intensidade ?? 0.12;
+    return (
+      <AbsoluteFill data-clipe={id} style={{ ...base, opacity: Math.min(1, k * 2.5), mixBlendMode: 'overlay' }}>
+        <svg width={W} height={H}>
+          <filter id={`grao-${id}`}>
+            <feTurbulence type="fractalNoise" baseFrequency={0.85} numOctaves={2} seed={frame % 97} stitchTiles="stitch" />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+          <rect width="100%" height="100%" filter={`url(#grao-${id})`} />
+        </svg>
+      </AbsoluteFill>
+    );
+  }
+  if (efeito === 'barras') {
+    const h = interpolate(frame, [0, 12], [0, (intensidade ?? 0.1) * H], { extrapolateRight: 'clamp' });
+    return (
+      <AbsoluteFill data-clipe={id} style={base}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: h, background: cor === '#ffffff' ? '#000' : cor }} />
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h, background: cor === '#ffffff' ? '#000' : cor }} />
+      </AbsoluteFill>
+    );
+  }
   if (efeito === 'flash') {
     const o = interpolate(frame, [0, 3, 14], [0, 0.9, 0], { extrapolateRight: 'clamp' });
     return <AbsoluteFill data-clipe={id} style={{ ...base, background: cor, opacity: o }} />;
   }
   if (efeito === 'vinheta') {
-    return <AbsoluteFill data-clipe={id} style={{ ...base, background: 'radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.65) 100%)' }} />;
+    return <AbsoluteFill data-clipe={id} style={{ ...base, background: `radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,${intensidade ?? 0.65}) 100%)` }} />;
   }
   if (efeito === 'confete') {
     const cores = props.cores || ['#ff5c8a', '#4cc9f0', '#ffd166', '#06d6a0', '#b388ff'];
@@ -227,27 +529,42 @@ function ClipeAudio({ props, duracaoFrames }) {
   );
 }
 
-const COMPONENTES = { fundo: Fundo, forma: Forma, emoji: Personagem, texto: Texto, legenda: Legenda, efeito: Efeito, audio: ClipeAudio };
+const COMPONENTES = { fundo: Fundo, forma: Forma, emoji: Personagem, texto: Texto, legenda: Legenda, efeito: Efeito, audio: ClipeAudio, grafico: Grafico };
 
-export function Video({ projeto, midiaBase = '/midia/', semAudio = false }) {
+// fontes com arquivo dentro dos kits: kit.fontes = [{ familia, arquivo }]
+function registrarFontesDosKits(midiaBase) {
+  const origem = /^https?:/.test(midiaBase) ? new URL(midiaBase).origin : '';
+  for (const [id, k] of Object.entries(KITS)) for (const f of k?.fontes || []) if (f?.arquivo && f.familia) registrarFonteLocal(f.familia, `${origem}/kits/${id}/${f.arquivo}`);
+}
+
+export function Video({ projeto, midiaBase = '/midia/', semAudio = false, miniatura = false }) {
   const { fps } = useVideoConfig();
+  registrarFontesDosKits(midiaBase);
   const ordem = (t) => (t === 'audio' ? 99 : ORDEM.indexOf(t));
-  const clipes = [...(projeto?.clipes || [])].filter((c) => !c.oculto && !(semAudio && c.tipo === 'audio')).sort((a, b) => ordem(a.trilha) - ordem(b.trilha) || a.inicio - b.inicio);
+  const visiveis = (projeto?.clipes || []).filter((c) => !c.oculto && !(semAudio && c.tipo === 'audio'));
+  const clipes3d = visiveis.filter((c) => TRILHAS_3D.includes(c.trilha));
+  const clipes = visiveis.filter((c) => !TRILHAS_3D.includes(c.trilha)).sort((a, b) => ordem(a.trilha) - ordem(b.trilha) || a.inicio - b.inicio);
+  const iFundo = clipes.filter((c) => c.trilha === 'fundo').length;
+  const camada3d = clipes3d.some((c) => c.trilha === 'cena3d' || c.trilha === 'objetos3d') ? <Camada3D key="__3d" clipes={clipes3d} projeto={projeto} midiaBase={midiaBase} miniatura={miniatura} /> : null;
   return (
     <BaseMidia.Provider value={midiaBase}>
     <AbsoluteFill style={{ background: '#0b0b10', fontFamily: FONTE }}>
-      {clipes.map((c) => {
-        const C = COMPONENTES[c.tipo];
-        if (!C) return null;
-        const de = Math.round(c.inicio * fps);
-        const dur = Math.max(1, Math.round(c.duracao * fps));
-        return (
-          <Sequence key={c.id} from={de} durationInFrames={dur} name={c.nome} layout="none">
-            <C id={c.id} props={c.props || {}} duracaoFrames={dur} />
-          </Sequence>
-        );
-      })}
+      {clipes.slice(0, iFundo).map((c) => desenhar(c, fps))}
+      {camada3d}
+      {clipes.slice(iFundo).map((c) => desenhar(c, fps))}
     </AbsoluteFill>
     </BaseMidia.Provider>
+  );
+}
+
+function desenhar(c, fps) {
+  const C = COMPONENTES[c.tipo];
+  if (!C) return null;
+  const de = Math.round(c.inicio * fps);
+  const dur = Math.max(1, Math.round(c.duracao * fps));
+  return (
+    <Sequence key={c.id} from={de} durationInFrames={dur} name={c.nome} layout="none">
+      <C id={c.id} props={c.props || {}} duracaoFrames={dur} />
+    </Sequence>
   );
 }

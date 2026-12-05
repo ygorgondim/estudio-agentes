@@ -4,13 +4,26 @@ import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { bundle } from '@remotion/bundler';
 import { ensureBrowser, renderMedia, selectComposition } from '@remotion/renderer';
+import { PASTA_KITS } from './kits.mjs';
 
 const ENTRADA = path.resolve('src/remotion/index.jsx');
-const FONTES = [ENTRADA, path.resolve('src/Video.jsx')];
 let pacote = null;
 let pacoteVersao = 0;
 
-const versaoFontes = () => Math.max(...FONTES.map((f) => fs.statSync(f).mtimeMs));
+// qualquer mudança no código da composição ou nos kits refaz o pacote
+function versaoFontes() {
+  let v = 0;
+  for (const pasta of [path.resolve('src'), PASTA_KITS]) {
+    if (!fs.existsSync(pasta)) continue;
+    for (const f of fs.readdirSync(pasta, { recursive: true })) {
+      if (/node_modules/.test(String(f))) continue;
+      const st = fs.statSync(path.join(pasta, String(f)));
+      if (st.isFile()) v = Math.max(v, st.mtimeMs);
+    }
+  }
+  return v;
+}
+const chromiumOptions = { gl: 'angle' };
 
 // No Windows, caminhos com mais de 260 caracteres não abrem. A pasta do projeto pode ser
 // funda, então usamos o "nome curto" (8.3) da pasta do navegador de renderização.
@@ -73,7 +86,7 @@ export async function exportar(projeto, pasta, aviso, { midiaBase } = {}) {
 
   const inputProps = { projeto, midiaBase };
   const browserExecutable = navegadorCurto();
-  const composicao = await selectComposition({ serveUrl: pacote, id: 'Video', inputProps, browserExecutable });
+  const composicao = await selectComposition({ serveUrl: pacote, id: 'Video', inputProps, browserExecutable, chromiumOptions, timeoutInMilliseconds: 120000 });
   const arquivo = nomeArquivo(projeto.titulo);
   ultimo = -1;
   await renderMedia({
@@ -83,6 +96,9 @@ export async function exportar(projeto, pasta, aviso, { midiaBase } = {}) {
     outputLocation: path.join(pasta, arquivo),
     inputProps,
     browserExecutable,
+    chromiumOptions,
+    timeoutInMilliseconds: 120000,
+    concurrency: (projeto.clipes || []).some((c) => c.trilha === 'cena3d' || c.trilha === 'objetos3d') ? 2 : null,
     onProgress: ({ progress }) => progresso('renderizando', progress, 'renderizando quadros'),
   });
   aviso({ estado: 'pronto', progresso: 1, detalhe: 'pronto', arquivo, fim: Date.now() });

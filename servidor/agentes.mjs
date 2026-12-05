@@ -9,6 +9,7 @@
 // videos/<slug>/exportacoes/      MP4s exportados
 import fs from 'node:fs';
 import path from 'node:path';
+import { PASTA_KITS, escanearKits, kit as metaKit, kitValido, listaKits, padroesDoKit, vigiarKits } from './kits.mjs';
 
 const RAIZ = path.resolve('.');
 const CONFIG = lerJson(path.join(RAIZ, 'estudio.config.json'), {});
@@ -18,9 +19,13 @@ fs.mkdirSync(PASTA_VIDEOS, { recursive: true });
 
 export const TRILHAS = [
   { id: 'fundo', nome: 'Fundo', tipo: 'fundo', prefixo: 'bg' },
+  { id: 'cena3d', nome: 'Cena 3D', tipo: 'cena3d', prefixo: 'c3d' },
+  { id: 'objetos3d', nome: 'Objetos 3D', tipo: 'objeto3d', prefixo: 'ob' },
+  { id: 'camera', nome: 'Câmera', tipo: 'camera', prefixo: 'cam' },
   { id: 'formas', nome: 'Formas', tipo: 'forma', prefixo: 'fm' },
   { id: 'personagens', nome: 'Personagens', tipo: 'emoji', prefixo: 'pj' },
   { id: 'texto', nome: 'Texto', tipo: 'texto', prefixo: 'tx' },
+  { id: 'graficos', nome: 'Gráficos', tipo: 'grafico', prefixo: 'gr' },
   { id: 'legendas', nome: 'Legendas', tipo: 'legenda', prefixo: 'lg' },
   { id: 'efeitos', nome: 'Efeitos', tipo: 'efeito', prefixo: 'fx' },
   { id: 'audio', nome: 'Áudio', tipo: 'audio', prefixo: 'au' },
@@ -29,10 +34,12 @@ export const TRILHAS = [
 const CORES = ['#ff5c8a', '#4cc9f0', '#ffd166', '#06d6a0', '#b388ff', '#ff9f1c', '#f15bb5'];
 const EXT_AUDIO = ['.mp3', '.wav', '.m4a', '.ogg', '.aac'];
 const EXT_IMAGEM = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'];
+const EXT_MODELO = ['.glb', '.gltf'];
 const TIPOS_MIME = {
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.aac': 'audio/aac',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
-  '.mp4': 'video/mp4',
+  '.mp4': 'video/mp4', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
+  '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.md': 'text/markdown; charset=utf-8',
 };
 const HUMANO = 'Você';
 const SLUG_OK = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -47,8 +54,22 @@ function lerJson(arq, padrao) {
   }
 }
 
-function projetoVazio(titulo = 'Sem título', duracao = 20) {
-  return { titulo, duracao, fps: 30, largura: 1920, altura: 1080, trilhas: TRILHAS, clipes: [], contador: 0, criado: Date.now() };
+// Formatos de tela. As posições dos clipes são em %, então mudar o formato não quebra o layout.
+export const FORMATOS = {
+  '16:9': { largura: 1920, altura: 1080, nome: 'Horizontal (YouTube)' },
+  '9:16': { largura: 1080, altura: 1920, nome: 'Vertical (Reels, TikTok, Shorts)' },
+  '1:1': { largura: 1080, altura: 1080, nome: 'Quadrado' },
+  '4:5': { largura: 1080, altura: 1350, nome: 'Retrato (feed)' },
+};
+function formatoValido(f) {
+  const id = String(f || '16:9').replace(/x/i, ':').replace(/^vertical$/i, '9:16').replace(/^horizontal$/i, '16:9').replace(/^quadrado$/i, '1:1');
+  if (!FORMATOS[id]) throw new Error(`formato inválido "${f}". Use: ${Object.keys(FORMATOS).join(', ')}`);
+  return id;
+}
+
+function projetoVazio(titulo = 'Sem título', duracao = 20, formato = '16:9', kit = null) {
+  const { largura, altura } = FORMATOS[formato];
+  return { titulo, duracao, formato, kit, fps: 30, largura, altura, trilhas: TRILHAS, clipes: [], contador: 0, criado: Date.now() };
 }
 
 function slugDe(titulo) {
@@ -132,19 +153,19 @@ function obter(slug) {
   return v;
 }
 
-function criarVideo(titulo, duracao) {
+function criarVideo(titulo, duracao, formato = '16:9', kit = null) {
   const slug = slugUnico(titulo);
   const c = caminhos(slug);
   fs.mkdirSync(c.pastaMidia, { recursive: true });
   fs.mkdirSync(c.pastaExport, { recursive: true });
-  fs.writeFileSync(c.arqProjeto, JSON.stringify(projetoVazio(titulo, duracao), null, 2));
+  fs.writeFileSync(c.arqProjeto, JSON.stringify(projetoVazio(titulo, duracao, formato, kit), null, 2));
   return obter(slug);
 }
 
 function duplicarVideo(slug) {
   const v = obter(slug);
   const titulo = `${v.projeto.titulo} (cópia)`;
-  const novo = criarVideo(titulo, v.projeto.duracao);
+  const novo = criarVideo(titulo, v.projeto.duracao, v.projeto.formato || '16:9', v.projeto.kit || null);
   for (const f of fs.readdirSync(v.pastaMidia)) fs.copyFileSync(path.join(v.pastaMidia, f), path.join(novo.pastaMidia, f));
   novo.projeto = { ...copia(v.projeto), titulo, criado: Date.now() };
   salvarProjeto(novo);
@@ -180,6 +201,8 @@ function listarVideos() {
       slug: nome,
       titulo: projeto.titulo,
       duracao: projeto.duracao,
+      formato: projeto.formato || '16:9',
+      kit: projeto.kit || null,
       clipes: projeto.clipes?.length || 0,
       atualizado: fs.statSync(c.arqProjeto).mtimeMs,
       criado: projeto.criado || fs.statSync(c.arqProjeto).birthtimeMs,
@@ -275,7 +298,7 @@ function acharClipe(v, id) {
 }
 
 function listarMidia(v) {
-  return fs.readdirSync(v.pastaMidia).filter((f) => [...EXT_AUDIO, ...EXT_IMAGEM].includes(path.extname(f).toLowerCase()));
+  return fs.readdirSync(v.pastaMidia).filter((f) => [...EXT_AUDIO, ...EXT_IMAGEM, ...EXT_MODELO].includes(path.extname(f).toLowerCase()));
 }
 
 function validarMidia(v, props, tipo) {
@@ -285,11 +308,12 @@ function validarMidia(v, props, tipo) {
     if (!ok.includes(props.arquivo)) throw new Error(`o arquivo "${props.arquivo}" não está na mídia deste vídeo (use "midia" para adicionar)`);
   }
   if (props.imagem && !ok.includes(props.imagem)) throw new Error(`a imagem "${props.imagem}" não está na mídia deste vídeo (use "midia" para adicionar)`);
+  if (tipo === 'objeto3d' && props.objeto === 'modelo' && props.arquivo && !ok.includes(props.arquivo)) throw new Error(`o modelo "${props.arquivo}" não está na mídia deste vídeo (use "midia" para adicionar)`);
 }
 
 function nomeMidiaLivre(v, original) {
   const ext = path.extname(original).toLowerCase();
-  if (![...EXT_AUDIO, ...EXT_IMAGEM].includes(ext)) throw new Error(`tipo não suportado (${ext || 'sem extensão'}). Áudio: ${EXT_AUDIO.join(' ')} · Imagem: ${EXT_IMAGEM.join(' ')}`);
+  if (![...EXT_AUDIO, ...EXT_IMAGEM, ...EXT_MODELO].includes(ext)) throw new Error(`tipo não suportado (${ext || 'sem extensão'}). Áudio: ${EXT_AUDIO.join(' ')} · Imagem: ${EXT_IMAGEM.join(' ')} · Modelo 3D: ${EXT_MODELO.join(' ')}`);
   const base =
     path
       .basename(original, path.extname(original))
@@ -300,7 +324,7 @@ function nomeMidiaLivre(v, original) {
       .slice(0, 50) || 'arquivo';
   let nome = `${base}${ext}`;
   for (let k = 2; fs.existsSync(path.join(v.pastaMidia, nome)); k++) nome = `${base}-${k}${ext}`;
-  return { nome, tipo: EXT_AUDIO.includes(ext) ? 'audio' : 'imagem' };
+  return { nome, tipo: EXT_AUDIO.includes(ext) ? 'audio' : EXT_MODELO.includes(ext) ? 'modelo' : 'imagem' };
 }
 
 // Toda mudança no projeto passa aqui: guarda o estado anterior para desfazer.
@@ -318,7 +342,7 @@ function semVideo() {
   return new Error('nenhum vídeo ativo. Crie um com a ação "criar" ou escolha um com "abrir" (lista: "node agente.mjs videos").');
 }
 
-function executar(corpo) {
+async function executar(corpo) {
   const { agente, acao } = corpo;
   if (!agente || typeof agente !== 'string') throw new Error('falta o nome do agente');
 
@@ -326,11 +350,13 @@ function executar(corpo) {
   if (acao === 'criar' || acao === 'novo') {
     const duracao = corpo.duracao != null ? num(corpo.duracao, 'duracao') : 20;
     if (duracao <= 0 || duracao > 600) throw new Error('"duracao" precisa estar entre 1 e 600 segundos');
-    const v = criarVideo(String(corpo.titulo || 'Sem título').slice(0, 120), duracao);
+    const kit = corpo.kit ? kitValido(corpo.kit) : null;
+    const formato = formatoValido(corpo.formato || metaKit(kit)?.formato);
+    const v = criarVideo(String(corpo.titulo || 'Sem título').slice(0, 120), duracao, formato, kit);
     estado.ativo = v.slug;
     salvarEstado();
     registrar(v, agente, corpo.papel);
-    transmitir(v, { acao: 'criar', agente, titulo: v.projeto.titulo, duracao: v.projeto.duracao });
+    transmitir(v, { acao: 'criar', agente, titulo: v.projeto.titulo, duracao: v.projeto.duracao, formato, kit });
     enviar({ tipo: 'ativo', video: v.slug, por: agente, criado: true });
     return { ok: true, video: v.slug };
   }
@@ -400,11 +426,15 @@ function executar(corpo) {
         if (d < fim) throw new Error(`há clipes até ${fim}s; a duração não pode ser menor que isso`);
         if (d <= 0) throw new Error('duração inválida');
       }
+      const formato = corpo.formato != null ? formatoValido(corpo.formato) : null;
+      const kit = corpo.kit !== undefined ? (corpo.kit ? kitValido(corpo.kit) : null) : undefined;
       mudar(v, () => {
         if (corpo.titulo != null) v.projeto.titulo = String(corpo.titulo).slice(0, 120);
         if (d != null) v.projeto.duracao = d;
+        if (formato) Object.assign(v.projeto, { formato, largura: FORMATOS[formato].largura, altura: FORMATOS[formato].altura });
+        if (kit !== undefined) v.projeto.kit = kit;
       });
-      transmitir(v, { acao, agente, titulo: v.projeto.titulo, duracao: v.projeto.duracao });
+      transmitir(v, { acao, agente, titulo: v.projeto.titulo, duracao: v.projeto.duracao, formato: v.projeto.formato, kit: v.projeto.kit });
       return { ok: true };
     }
 
@@ -424,7 +454,7 @@ function executar(corpo) {
       const inicio = num(corpo.inicio ?? 0, 'inicio');
       const duracao = num(corpo.duracao ?? 3, 'duracao');
       validarTempo(v, inicio, duracao);
-      const props = corpo.props && typeof corpo.props === 'object' ? corpo.props : {};
+      const props = { ...padroesDoKit(v.projeto.kit, trilha.tipo), ...(corpo.props && typeof corpo.props === 'object' ? corpo.props : {}) };
       validarMidia(v, props, trilha.tipo);
       const clipe = mudar(v, () => {
         v.projeto.contador += 1;
@@ -479,13 +509,29 @@ function executar(corpo) {
       return { ok: true };
     }
 
+    case 'legendar': {
+      const { legendar } = await import('./legendar.mjs');
+      const novos = await legendar(v, { ...corpo, props: { ...padroesDoKit(v.projeto.kit, 'legenda'), ...(corpo.props || {}) } });
+      const ids = mudar(v, () => {
+        if (corpo.substituir !== false) v.projeto.clipes = v.projeto.clipes.filter((c) => !(c.trilha === 'legendas' && c.auto));
+        return novos.map((n) => {
+          v.projeto.contador += 1;
+          const c = { id: `lg${v.projeto.contador}`, trilha: 'legendas', tipo: 'legenda', nome: n.nome, inicio: n.inicio, duracao: n.duracao, props: n.props, autor: agente, auto: true };
+          v.projeto.clipes.push(c);
+          return c.id;
+        });
+      });
+      transmitir(v, { acao, agente, ids, n: ids.length, de: novos[0]?.inicio ?? 0, ate: novos.length ? novos[novos.length - 1].inicio + novos[novos.length - 1].duracao : 0 });
+      return { ok: true, legendas: ids.length, ids, primeira: ids[0], ultima: ids[ids.length - 1] };
+    }
+
     case 'sair':
       info.status = 'concluido';
       transmitir(v, { acao, agente, mensagem: corpo.mensagem ? String(corpo.mensagem).slice(0, 280) : undefined });
       return { ok: true };
 
     default:
-      throw new Error(`ação desconhecida "${acao}". Ações: criar, abrir, entrar, pensar, plano, feito, avisar, olhar, meta, midia, adicionar, alterar, remover, sair`);
+      throw new Error(`ação desconhecida "${acao}". Ações: criar, abrir, entrar, pensar, plano, feito, avisar, olhar, meta, midia, adicionar, alterar, remover, legendar, sair`);
   }
 }
 
@@ -553,6 +599,7 @@ export function servidorDeAgentes() {
   return {
     name: 'servidor-de-agentes',
     configureServer(server) {
+      escanearKits().then(() => vigiarKits(() => enviar({ tipo: 'kits' })));
       server.httpServer?.once('listening', () => {
         const a = server.httpServer.address();
         if (a && typeof a === 'object') porta = a.port;
@@ -572,6 +619,13 @@ export function servidorDeAgentes() {
           return servirArquivo(req, res, path.join(pasta, path.basename(decodeURIComponent(arquivoVideo[3]))), url.searchParams.has('baixar'));
         }
 
+        // /kits/<id>/<arquivo>  (texturas, fontes e modelos dos kits)
+        const arqKit = /^\/kits\/([a-z0-9-]+)\/(.+)$/.exec(rota);
+        if (req.method === 'GET' && arqKit && !decodeURIComponent(arqKit[2]).split(/[\/]/).includes('..')) {
+          if (!metaKit(arqKit[1])) return json(res, 404, { ok: false, erro: 'kit não encontrado' });
+          return servirArquivo(req, res, path.join(PASTA_KITS, arqKit[1], ...decodeURIComponent(arqKit[2]).split('/')));
+        }
+
         if (!rota.startsWith('/api/')) return next();
 
         try {
@@ -587,6 +641,10 @@ export function servidorDeAgentes() {
             return;
           }
 
+          if (req.method === 'GET' && rota === '/api/kits') {
+            return json(res, 200, { ok: true, kits: listaKits(), pasta: PASTA_KITS, formatos: FORMATOS });
+          }
+
           if (req.method === 'GET' && rota === '/api/videos') {
             return json(res, 200, { ok: true, videos: listarVideos(), ativo: estado.ativo, aberto: estado.aberto, exportacao, pasta: PASTA_VIDEOS });
           }
@@ -597,9 +655,11 @@ export function servidorDeAgentes() {
             if (op === 'criar') {
               const duracao = corpo.duracao != null ? num(corpo.duracao, 'duracao') : 15;
               if (duracao <= 0 || duracao > 600) throw new Error('a duração precisa estar entre 1 e 600 segundos');
-              const v = criarVideo(String(corpo.titulo || 'Sem título').slice(0, 120), duracao);
+              const kit = corpo.kit ? kitValido(corpo.kit) : null;
+              const formato = formatoValido(corpo.formato || metaKit(kit)?.formato);
+              const v = criarVideo(String(corpo.titulo || 'Sem título').slice(0, 120), duracao, formato, kit);
               registrar(v, HUMANO);
-              transmitir(v, { acao: 'criar', agente: HUMANO, titulo: v.projeto.titulo, duracao: v.projeto.duracao });
+              transmitir(v, { acao: 'criar', agente: HUMANO, titulo: v.projeto.titulo, duracao: v.projeto.duracao, formato, kit });
               return json(res, 200, { ok: true, video: v.slug });
             }
             if (op === 'duplicar') {
@@ -650,6 +710,8 @@ export function servidorDeAgentes() {
               seq: v.seq,
               recados: meus,
               midia: listarMidia(v),
+              kit: v.projeto.kit ? metaKit(v.projeto.kit) : null,
+              kits: listaKits().map((k) => ({ id: k.id, nome: k.nome, descricao: k.descricao })),
               pastaMidia: v.pastaMidia,
               exportacao: exportacao.video === v.slug ? exportacao : { estado: 'parado' },
               podeDesfazer: v.desfazer.length,
@@ -666,7 +728,7 @@ export function servidorDeAgentes() {
 
           if (req.method === 'POST' && rota === '/api/acao') {
             const corpo = await lerJsonReq(req);
-            return json(res, 200, executar(corpo));
+            return json(res, 200, await executar(corpo));
           }
 
           if (req.method === 'POST' && rota === '/api/upload') {

@@ -2,6 +2,7 @@
 // Linha de comando que o Claude e os agentes usam para editar vídeos no estúdio.
 //   node agente.mjs videos                      lista os vídeos (e qual está ativo / na tela)
 //   node agente.mjs ver [SeuNome]               mostra o vídeo ativo (e seus recados)
+//   node agente.mjs kits                        lista os kits (estilos de séries) e o que cada um traz
 //   node agente.mjs <Agente> <acao> '<json>'    executa uma ação no vídeo ativo
 // Exemplo:
 //   node agente.mjs Diretor criar '{"titulo":"Promo de sexta","duracao":15}'
@@ -21,10 +22,25 @@ async function pegar(rota) {
   return j;
 }
 
+function mostrarKit(k, doVideo) {
+  console.log(`
+${doVideo ? 'Kit deste vídeo' : 'Kit'}: ${k.id} · "${k.nome}"${k.erro ? `  [ERRO: ${k.erro}]` : ''}`);
+  if (k.descricao) console.log(`  ${k.descricao}`);
+  if (k.formato) console.log(`  formato: ${k.formato}`);
+  if (k.paleta) console.log(`  paleta: ${k.paleta.join(' ')}`);
+  if (k.guia) console.log(`  GUIA (leia antes de editar): ${k.guia}`);
+  const props = (p) => Object.entries(p || {}).map(([n, d]) => `${n}: ${d}`).join('; ');
+  for (const c of k.cenarios || []) console.log(`  cenário "${c.id}": ${c.nome}${c.descricao ? ` · ${c.descricao}` : ''}${Object.keys(c.props).length ? `
+      props: ${props(c.props)}` : ''}`);
+  for (const o of k.objetos || []) console.log(`  objeto "${o.id}": ${o.nome}${o.descricao ? ` · ${o.descricao}` : ''}${Object.keys(o.props).length ? `
+      props: ${props(o.props)}` : ''}`);
+  if (k.padroes && Object.keys(k.padroes).length) console.log(`  padrões automáticos: ${Object.entries(k.padroes).map(([t, p]) => `${t} ${JSON.stringify(p)}`).join(' · ')}`);
+}
+
 async function main() {
   if (!primeiro || primeiro === 'ajuda' || primeiro === '--help') {
     console.log(
-      "Uso:\n  node agente.mjs videos\n  node agente.mjs ver [SeuNome]\n  node agente.mjs exportar [slug]\n  node agente.mjs <Agente> <acao> '<json>'\nVeja AGENTES.md para as ações e propriedades.",
+      "Uso:\n  node agente.mjs videos\n  node agente.mjs ver [SeuNome]\n  node agente.mjs kits\n  node agente.mjs exportar [slug]\n  node agente.mjs <Agente> <acao> '<json>'\nVeja AGENTES.md para as ações e propriedades.",
     );
     return;
   }
@@ -38,6 +54,14 @@ async function main() {
       console.log(`  ${v.slug.padEnd(36)} "${v.titulo}" · ${v.duracao}s · ${v.clipes} clipes${marcas ? `  ← ${marcas}` : ''}`);
     }
     if (aberto && aberto !== ativo) console.log(`\nO usuário está vendo "${aberto}". Para editar esse: node agente.mjs <SeuNome> abrir '{"video":"${aberto}"}'`);
+    return;
+  }
+
+  if (primeiro === 'kits') {
+    const { kits, pasta } = await pegar('/api/kits');
+    console.log(`Pasta dos kits: ${pasta}`);
+    if (!kits.length) console.log('Nenhum kit. Copie kits/exemplo para kits/<nome-da-serie> para criar um.');
+    for (const k of kits) mostrarKit(k);
     return;
   }
 
@@ -56,6 +80,8 @@ async function main() {
       if (linha !== ultimo) console.log(`  ${linha}`);
       ultimo = linha;
       if (e.estado === 'erro') throw Object.assign(new Error(e.erro), { doServidor: true });
+      // o servidor reiniciou no meio (ex.: um arquivo do app mudou): a exportação se perdeu
+      if (e.estado === 'parado') throw Object.assign(new Error('a exportação parou (o estúdio reiniciou no meio). Rode o exportar de novo.'), { doServidor: true });
       if (e.estado === 'pronto') {
         const { videos, pasta } = await pegar('/api/videos');
         if (!videos.some((v) => v.slug === slug)) break;
@@ -69,9 +95,11 @@ async function main() {
 
   if (primeiro === 'ver') {
     const quem = acao; // node agente.mjs ver <SeuNome>  → também mostra seus recados
-    const { video, projeto, agentes, recados, midia } = await pegar(`/api/estado${quem ? `?agente=${encodeURIComponent(quem)}` : ''}`);
+    const { video, projeto, agentes, recados, midia, kit, kits } = await pegar(`/api/estado${quem ? `?agente=${encodeURIComponent(quem)}` : ''}`);
     console.log(`Vídeo ativo: ${video}`);
-    console.log(`Projeto: "${projeto.titulo}" · ${projeto.duracao}s · ${projeto.largura}x${projeto.altura} @ ${projeto.fps}fps`);
+    console.log(`Projeto: "${projeto.titulo}" · ${projeto.duracao}s · formato ${projeto.formato || '16:9'} (${projeto.largura}x${projeto.altura}) @ ${projeto.fps}fps · kit: ${projeto.kit || 'nenhum'}`);
+    if (kit) mostrarKit(kit, true);
+    else if (kits?.length) console.log(`Kits disponíveis: ${kits.map((k) => k.id).join(', ')} (use "meta" com {"kit":"<id>"} para usar um)`);
     console.log(`Agentes: ${Object.values(agentes).map((a) => `${a.nome}${a.papel ? ` (${a.papel})` : ''}${a.status === 'concluido' ? ' [concluído]' : ''}`).join(', ') || 'nenhum'}`);
     console.log(`Mídia disponível: ${midia.length ? midia.join(', ') : 'nenhuma'}`);
     if (quem) {

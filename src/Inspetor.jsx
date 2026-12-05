@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { CAMPOS, COR_TRILHA, EXT_AUDIO, EXT_IMAGEM, ICONE_TRILHA, NOME_TIPO, ehAudio, ehImagem } from './esquema.js';
+import { COR_TRILHA, EXT_AUDIO, EXT_IMAGEM, EXT_MODELO, ICONE_TRILHA, NOME_TIPO, camposDe, ehAudio, ehImagem, ehModelo } from './esquema.js';
 import { escolherArquivo, t1 } from './util.js';
+import { FONTES_SUGERIDAS } from './fontes.js';
+import { opcoes3d } from './Cena3D.jsx';
 
 const hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : typeof v === 'string' && /^#[0-9a-f]{3}$/i.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}` : '#000000');
 const curto = (v) => {
@@ -39,8 +41,28 @@ function Faixa({ valor, mudar, op }) {
   );
 }
 
+function Xyz({ valor, mudar }) {
+  const v = Array.isArray(valor) ? valor : null;
+  if (!v)
+    return (
+      <button className="link" onClick={() => mudar([0, 1.5, 5])}>
+        + definir
+      </button>
+    );
+  return (
+    <div className="campo-xyz">
+      {['x', 'y', 'z'].map((eixo, i) => (
+        <input key={eixo} type="number" step={0.1} title={eixo} value={v[i]} onChange={(e) => e.target.value !== '' && mudar(v.map((n, j) => (j === i ? Number(e.target.value) : n)))} />
+      ))}
+      <button className="mini" title="Remover" onClick={() => mudar(null)}>
+        ×
+      </button>
+    </div>
+  );
+}
+
 function Midia({ valor, mudar, tipo, midia, enviarMidia }) {
-  const lista = midia.filter(tipo === 'audio' ? ehAudio : ehImagem);
+  const lista = midia.filter(tipo === 'audio' ? ehAudio : tipo === 'modelo' ? ehModelo : ehImagem);
   return (
     <div className="campo-midia">
       <select value={valor || ''} onChange={(e) => mudar(e.target.value || null)}>
@@ -52,7 +74,7 @@ function Midia({ valor, mudar, tipo, midia, enviarMidia }) {
       <button
         className="mini largo"
         onClick={async () => {
-          const f = await escolherArquivo(tipo === 'audio' ? EXT_AUDIO : EXT_IMAGEM);
+          const f = await escolherArquivo(tipo === 'audio' ? EXT_AUDIO : tipo === 'modelo' ? EXT_MODELO : EXT_IMAGEM);
           if (f) {
             const nome = await enviarMidia(f);
             if (nome) mudar(nome);
@@ -65,7 +87,7 @@ function Midia({ valor, mudar, tipo, midia, enviarMidia }) {
   );
 }
 
-export default function Inspetor({ clipe, D, midia, editar, remover, duplicar, irPara, ultimaMudanca, agentes, enviarMidia }) {
+export default function Inspetor({ clipe, D, midia, editar, remover, duplicar, irPara, ultimaMudanca, agentes, enviarMidia, projeto }) {
   const [agora, setAgora] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setAgora(Date.now()), 5000);
@@ -76,7 +98,11 @@ export default function Inspetor({ clipe, D, midia, editar, remover, duplicar, i
 
   const p = clipe.props || {};
   const mudarProp = (k, v) => editar(clipe.id, { props: { [k]: v } });
-  const campos = CAMPOS[clipe.tipo] || [];
+  const kit = projeto?.kit || null;
+  const registro3d = ['cena3d', 'objeto3d', 'camera'].includes(clipe.tipo) ? { cenarios: opcoes3d('cenarios', kit), objetos: opcoes3d('objetos', kit) } : null;
+  const campos = camposDe(clipe, registro3d);
+  // sugestões para "ponto" da câmera: câmeras nomeadas não são conhecidas aqui; ids dos objetos 3D sim
+  const pontos = clipe.tipo === 'camera' ? (projeto?.clipes || []).filter((c) => c.trilha === 'objetos3d').map((c) => c.id) : [];
   const um = ultimaMudanca;
 
   return (
@@ -116,16 +142,40 @@ export default function Inspetor({ clipe, D, midia, editar, remover, duplicar, i
         </label>
       </div>
 
-      {campos.map(([k, rotulo, tipo, op]) => {
+      {campos.map(([k, rotulo, tipo, op, padrao]) => {
         if (clipe.tipo === 'emoji' && k === 'emoji' && p.imagem) return null;
         const v = p[k];
         let ctrl;
         if (tipo === 'textarea') ctrl = <textarea id="campo-texto" rows={2} value={v ?? ''} onChange={(e) => mudarProp(k, e.target.value)} spellCheck={false} />;
-        else if (tipo === 'linha') ctrl = <input type="text" value={v ?? ''} onChange={(e) => mudarProp(k, e.target.value)} />;
-        else if (tipo === 'cor' || tipo === 'cor?') ctrl = <Cor valor={v} opcional={tipo === 'cor?'} mudar={(x) => mudarProp(k, x)} />;
+        else if (tipo === 'linha') ctrl = <input type="text" value={v ?? ''} placeholder={padrao != null ? String(padrao) : ''} onChange={(e) => mudarProp(k, e.target.value)} />;
+        else if (tipo === 'fonte' || tipo === 'ponto')
+          ctrl = (
+            <>
+              <input type="text" list={`lista-${tipo}`} value={v ?? ''} placeholder={tipo === 'fonte' ? 'padrão' : 'ex.: inicial, perto, ob3'} onChange={(e) => mudarProp(k, e.target.value || null)} />
+              <datalist id={`lista-${tipo}`}>
+                {(tipo === 'fonte' ? FONTES_SUGERIDAS : pontos).map((o) => (
+                  <option key={o} value={o} />
+                ))}
+              </datalist>
+            </>
+          );
+        else if (tipo === 'sel-cenario' || tipo === 'sel-objeto') {
+          const ops = tipo === 'sel-cenario' ? registro3d.cenarios : registro3d.objetos;
+          ctrl = (
+            <select value={v ?? (tipo === 'sel-cenario' ? 'estudio' : 'caixa')} onChange={(e) => mudarProp(k, e.target.value)}>
+              {!ops.some((o) => o.id === v) && v && <option value={v}>{v} (não encontrado)</option>}
+              {ops.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nome}
+                </option>
+              ))}
+            </select>
+          );
+        } else if (tipo === 'xyz') ctrl = <Xyz valor={v} mudar={(x) => mudarProp(k, x)} />;
+        else if (tipo === 'cor' || tipo === 'cor?') ctrl = <Cor valor={v ?? padrao} opcional={tipo === 'cor?'} mudar={(x) => mudarProp(k, x)} />;
         else if (tipo === 'faixa') ctrl = <Faixa valor={v} op={op} mudar={(x) => mudarProp(k, x)} />;
-        else if (tipo === 'num') ctrl = <input type="number" min={op?.min} step={op?.passo} value={v ?? 0} onChange={(e) => e.target.value !== '' && mudarProp(k, Number(e.target.value))} />;
-        else if (tipo === 'bool') ctrl = <input type="checkbox" checked={!!v} onChange={(e) => mudarProp(k, e.target.checked)} />;
+        else if (tipo === 'num') ctrl = <input type="number" min={op?.min} step={op?.passo} value={v ?? ''} placeholder={padrao != null ? String(padrao) : 'padrão'} onChange={(e) => mudarProp(k, e.target.value === '' ? null : Number(e.target.value))} />;
+        else if (tipo === 'bool') ctrl = <input type="checkbox" checked={v ?? !!padrao} onChange={(e) => mudarProp(k, e.target.checked)} />;
         else if (tipo === 'sel')
           ctrl = (
             <select value={v ?? ''} onChange={(e) => mudarProp(k, typeof op[0] === 'number' ? Number(e.target.value) : e.target.value)}>
@@ -137,7 +187,9 @@ export default function Inspetor({ clipe, D, midia, editar, remover, duplicar, i
               ))}
             </select>
           );
-        else if (tipo === 'midia-imagem' || tipo === 'midia-audio') ctrl = <Midia valor={v} tipo={tipo === 'midia-audio' ? 'audio' : 'imagem'} midia={midia} enviarMidia={enviarMidia} mudar={(x) => mudarProp(k, x)} />;
+        else if (tipo === 'midia-imagem' || tipo === 'midia-audio' || tipo === 'midia-modelo')
+          ctrl = <Midia valor={v} tipo={tipo.slice(6)} midia={midia} enviarMidia={enviarMidia} mudar={(x) => mudarProp(k, x)} />;
+        else if (tipo === 'cor' && v === undefined && padrao) ctrl = <Cor valor={padrao} mudar={(x) => mudarProp(k, x)} />;
         else if (tipo === 'destaque')
           ctrl = v ? (
             <div className="campo-cor">
@@ -153,7 +205,7 @@ export default function Inspetor({ clipe, D, midia, editar, remover, duplicar, i
             </button>
           );
         return (
-          <label key={k} className={`campo ${tipo === 'textarea' ? 'campo-largo' : ''}`}>
+          <label key={k} className={`campo ${tipo === 'textarea' || tipo === 'xyz' ? 'campo-largo' : ''}`}>
             <span>{rotulo}</span>
             {ctrl}
           </label>

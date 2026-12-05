@@ -5,7 +5,7 @@
   --linha: #262633;
   --texto: #e8e8f0;
   --suave: #8b8ba0;
-  --acento: #8f7bff;
+  --acento: #d1fe17;
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   color: var(--texto);
   background: var(--fundo);
@@ -89,7 +89,7 @@ body.cortando-clipe, body.cortando-clipe * { cursor: ew-resize !important; }
 .plano li.proxima { color: var(--texto); font-weight: 600; }
 .plano li.proxima .chk { color: var(--cor); }
 .estado { font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 99px; background: #ffffff12; color: var(--suave); font-weight: 700; }
-.e-editando { background: #8f7bff33; color: #c4b8ff; }
+.e-editando { background: #d1fe1724; color: #e4ff7a; }
 .e-pensando { background: #ffd16626; color: #ffd166; }
 .e-planejando { background: #b388ff26; color: #d3bcff; }
 .e-examinando { background: #4cc9f026; color: #4cc9f0; }
@@ -194,7 +194,7 @@ body.cortando-clipe, body.cortando-clipe * { cursor: ew-resize !important; }
 .marca-t { position: absolute; bottom: 3px; font-size: 10px; color: #6b6b80; transform: translateX(-50%); font-variant-numeric: tabular-nums; pointer-events: none; }
 .marca-t::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 1px; height: 4px; background: #3a3a4a; }
 .marca-t:first-of-type { transform: none; }
-.cena-marca { position: absolute; top: 1px; height: 13px; font-size: 9px; color: #b9b9cc; border-left: 1px solid #8f7bff88; padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.cena-marca { position: absolute; top: 1px; height: 13px; font-size: 9px; color: #b9b9cc; border-left: 1px solid #d1fe1766; padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .cena-marca b { color: var(--acento); }
 .faixa { position: relative; background: #15151e; border-radius: 6px; cursor: col-resize; }
 .clipe { position: absolute; border-radius: 5px; display: flex; align-items: center; gap: 5px; padding: 0 6px; font-size: 11px; color: #fff; overflow: visible; white-space: nowrap; box-shadow: inset 0 0 0 1px #ffffff22; transition: box-shadow 0.25s, opacity 0.3s, top 0.25s; cursor: grab; }
@@ -266,7 +266,7 @@ body.cortando-clipe, body.cortando-clipe * { cursor: ew-resize !important; }
 .exp-etapa { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
 .exp-etapa span { color: var(--suave); font-weight: 400; margin-left: 6px; font-size: 12px; }
 .exp-barra { height: 8px; border-radius: 99px; background: #ffffff12; overflow: hidden; }
-.exp-barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--acento), #4cc9f0); transition: width 0.3s; }
+.exp-barra i { display: block; height: 100%; background: linear-gradient(90deg, #7bd88f, var(--acento)); transition: width 0.3s; }
 .exp-num { font-size: 12px; color: var(--suave); margin-top: 5px; font-variant-numeric: tabular-nums; }
 .exp-video { width: 100%; border-radius: 8px; background: #000; display: block; }
 .erro { color: #ff8b8b; font-size: 12px; white-space: pre-wrap; background: #ff5c5c14; padding: 8px; border-radius: 8px; }

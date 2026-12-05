@@ -1,0 +1,91 @@
+// Miniaturas dos objetos 3D (do kit, de base e arquivos .glb) para a coluna de assets.
+// Um único renderizador desenha cada objeto uma vez, em fila, e guarda a imagem.
+import React, { useEffect, useState } from 'react';
+import * as THREE from 'three';
+import { acharObjeto, ferramentas } from './Cena3D.jsx';
+
+const TAM = 160;
+const cache = new Map(); // chave -> dataURL | null (falhou)
+let renderizador = null;
+let fila = Promise.resolve();
+
+const padroes = (props = {}) => Object.fromEntries(Object.entries(props).map(([k, v]) => [k, Array.isArray(v) ? v[1] : v]).filter(([, v]) => v !== undefined));
+
+function desenhar(objeto) {
+  if (!renderizador) {
+    renderizador = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderizador.setSize(TAM, TAM);
+    renderizador.outputColorSpace = THREE.SRGBColorSpace;
+  }
+  const cena = new THREE.Scene();
+  cena.add(new THREE.HemisphereLight('#ffffff', '#3a3a48', 1.6));
+  const sol = new THREE.DirectionalLight('#ffffff', 2.2);
+  sol.position.set(3, 5, 4);
+  cena.add(sol);
+  cena.add(objeto);
+  objeto.updateMatrixWorld(true);
+  const caixa = new THREE.Box3().setFromObject(objeto);
+  if (caixa.isEmpty()) return null;
+  const centro = caixa.getCenter(new THREE.Vector3());
+  const raio = caixa.getBoundingSphere(new THREE.Sphere()).radius || 1;
+  const cam = new THREE.PerspectiveCamera(30, 1, raio / 100, raio * 100);
+  const dist = raio / Math.sin(THREE.MathUtils.degToRad(15)) * 1.05;
+  cam.position.copy(centro).add(new THREE.Vector3(0.55, 0.4, 1).normalize().multiplyScalar(dist));
+  cam.lookAt(centro);
+  renderizador.setClearColor(0x000000, 0);
+  renderizador.render(cena, cam);
+  return renderizador.domElement.toDataURL('image/png');
+}
+
+async function gerar({ id, arquivo, kit, midiaBase }) {
+  let def = null;
+  let kitId = kit || null;
+  if (!arquivo) {
+    const achado = acharObjeto(id, kit);
+    if (!achado) return null;
+    def = achado.def;
+    kitId = achado.kit;
+  }
+  const ctx = { ...ferramentas(midiaBase, kitId), formato: { largura: 1080, altura: 1080 } };
+  let objeto;
+  if (arquivo) objeto = await ctx.carregarModelo(ctx.midia(arquivo));
+  else {
+    const props = padroes(def.props);
+    const r = await def.criar({ ...ctx, props });
+    objeto = r?.objeto;
+    try {
+      r?.atualizar?.({ t: 0, tVideo: 0, props, objeto, camera: null });
+    } catch {}
+  }
+  if (!objeto) return null;
+  return desenhar(objeto);
+}
+
+export function useMiniatura3D(chave, pedido) {
+  const [url, setUrl] = useState(() => cache.get(chave));
+  useEffect(() => {
+    if (cache.has(chave)) return setUrl(cache.get(chave));
+    let vivo = true;
+    fila = fila.then(async () => {
+      if (!cache.has(chave)) {
+        try {
+          cache.set(chave, await gerar(pedido));
+        } catch (e) {
+          console.warn('[miniatura 3D]', chave, e.message);
+          cache.set(chave, null);
+        }
+      }
+      if (vivo) setUrl(cache.get(chave));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [chave]);
+  return url;
+}
+
+export function Miniatura3D({ chave, pedido, icone }) {
+  const url = useMiniatura3D(chave, pedido);
+  if (url) return <img src={url} alt="" />;
+  return <span className="asset-mini-ic">{icone}</span>;
+}

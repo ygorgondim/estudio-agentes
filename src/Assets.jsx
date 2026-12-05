@@ -3,7 +3,8 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { KITS } from './kits.gerado.js';
 import { CENARIOS_BASE, OBJETOS_BASE } from './Cena3D.jsx';
-import { carregarPicos, tempoVideo, urlMidia } from './util.js';
+import { baseMidia, carregarPicos, tempoVideo, urlMidia } from './util.js';
+import { Miniatura3D } from './Miniatura3D.jsx';
 import { Ic } from './Icone.jsx';
 
 const EH_IMAGEM = /\.(png|jpe?g|webp|gif|svg)$/i;
@@ -239,19 +240,15 @@ function PainelAssetsBase({ projeto, midia, destaques, realcar, abrir, adicionar
           <h4>
             Objetos 3D <span>{objetos.length + modelos.length}</span>
           </h4>
-          <div className="assets-lista">
+          <div className="assets-grade">
             {objetos.map((id) => (
-              <Item key={id} chave={`obj:${id}`} ids={ids(`obj:${id}`)} titulo={nomeObj(id)} arrastavel adicionar={() => adicionarAsset(`obj:${id}`)} className="linha-asset" {...comum}>
-                <span className="asset-ic"><Ic n="objetos3d" tam={13} /></span>
-                <span className="asset-nome">{nomeObj(id)}</span>
-                {kit?.objetos?.[id] && <span className="asset-tag">kit</span>}
+              <Item key={id} chave={`obj:${id}`} ids={ids(`obj:${id}`)} titulo={`${nomeObj(id)}${kit?.objetos?.[id] ? ' (kit)' : ''}`} arrastavel adicionar={() => adicionarAsset(`obj:${id}`)} {...comum}>
+                <Miniatura3D chave={`${projeto.kit || ''}|obj:${id}`} pedido={{ id, kit: projeto.kit, midiaBase: baseMidia() }} icone={<Ic n="objetos3d" tam={16} />} />
               </Item>
             ))}
             {modelos.map((f) => (
-              <Item key={f} chave={`glb:${f}`} ids={ids(`arq:${f}`)} novo={novos[f]} titulo={f} arrastavel adicionar={() => adicionarAsset(`glb:${f}`)} className="linha-asset" {...comum}>
-                <span className="asset-ic"><Ic n="modelo" tam={13} /></span>
-                <span className="asset-nome">{semExt(f)}</span>
-                <span className="asset-tag">glb</span>
+              <Item key={f} chave={`glb:${f}`} ids={ids(`arq:${f}`)} novo={novos[f]} titulo={f} arrastavel adicionar={() => adicionarAsset(`glb:${f}`)} {...comum}>
+                <Miniatura3D chave={`${baseMidia()}|glb:${f}`} pedido={{ arquivo: f, midiaBase: baseMidia() }} icone={<Ic n="modelo" tam={16} />} />
               </Item>
             ))}
           </div>

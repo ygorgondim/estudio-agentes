@@ -85,7 +85,7 @@ function texturaEmoji(emoji, tam = 512) {
   return t;
 }
 
-function ferramentas(midiaBase, kitId) {
+export function ferramentas(midiaBase, kitId) {
   const midia = (arq) => midiaBase + encodeURIComponent(arq);
   const origem = /^https?:/.test(midiaBase) ? new URL(midiaBase).origin : '';
   const kitUrl = (p) => `${origem}/kits/${kitId}/${p}`;

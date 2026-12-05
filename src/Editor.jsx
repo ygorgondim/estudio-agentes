@@ -1243,7 +1243,9 @@ export default function Editor({ video, voltar, ativo }) {
             >
               {c.clique && <span key={c.clique} className="onda" />}
               <svg width="24" height="24" viewBox="0 0 24 24">
-                <path d="M3 2 L3 19.5 L7.8 15 L11.2 22.4 L14.6 20.9 L11.2 13.6 L18 13.6 Z" fill={cor} stroke="#0b0b10" strokeWidth="1.6" strokeLinejoin="round" />
+                {/* seta arredondada (como a do Windows 11): contorno escuro + miolo na cor do agente */}
+                <path d="M4 2.5 L4.3 20.6 L15.6 16.2 Z" fill="#0b0b10" stroke="#0b0b10" strokeWidth="4.2" strokeLinejoin="round" />
+                <path d="M4 2.5 L4.3 20.6 L15.6 16.2 Z" fill={cor} stroke={cor} strokeWidth="1.6" strokeLinejoin="round" />
               </svg>
               <span className="cursor-nome">{nome}</span>
               {c.bolha && (

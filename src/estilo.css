@@ -6,7 +6,7 @@
   --texto: #e8e8f0;
   --suave: #8b8ba0;
   --acento: #d1fe17;
-  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Inter', 'Segoe UI', system-ui, sans-serif;
   color: var(--texto);
   background: var(--fundo);
 }
@@ -427,7 +427,7 @@ body.cortando-clipe, body.cortando-clipe * { cursor: ew-resize !important; }
 .cod-l.mudou.por-agente .cod-t { animation: digita 0.55s steps(28, end); }
 .cod-l.saindo { opacity: 0.4; text-decoration: line-through; text-decoration-color: var(--cor); }
 .cod-quem { position: sticky; right: 4px; margin-left: auto; padding-left: 10px; }
-.cod-quem { background: var(--cor); color: #0b0b10; font-family: Inter, sans-serif; font-size: 9px; font-weight: 800; border-radius: 4px; padding: 0 5px; height: 15px; align-self: center; line-height: 15px; }
+.cod-quem { background: var(--cor); color: #0b0b10; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 9px; font-weight: 800; border-radius: 4px; padding: 0 5px; height: 15px; align-self: center; line-height: 15px; }
 @keyframes codFlash { 0% { background: #ffd23f2a; } 100% { background: transparent; } }
 @keyframes digita { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .k-c { color: #5f6580; font-style: italic; }

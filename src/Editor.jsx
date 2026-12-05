@@ -1243,9 +1243,9 @@ export default function Editor({ video, voltar, ativo }) {
             >
               {c.clique && <span key={c.clique} className="onda" />}
               <svg width="24" height="24" viewBox="0 0 24 24">
-                {/* seta arredondada (como a do Windows 11): contorno escuro + miolo na cor do agente */}
-                <path d="M4 2.5 L4.3 20.6 L15.6 16.2 Z" fill="#0b0b10" stroke="#0b0b10" strokeWidth="4.2" strokeLinejoin="round" />
-                <path d="M4 2.5 L4.3 20.6 L15.6 16.2 Z" fill={cor} stroke={cor} strokeWidth="1.6" strokeLinejoin="round" />
+                {/* cursor do Fluent UI Icons (Microsoft, licença MIT): miolo na cor do agente + contorno escuro */}
+                <path d="M5.5 3.48349C5.5 2.23523 6.93571 1.5331 7.92098 2.29951L21.4353 12.8119C22.5626 13.6887 21.9425 15.4958 20.5143 15.4958H13.6619C13.1574 15.4958 12.6806 15.7267 12.3676 16.1224L8.17661 21.4226C7.2945 22.5382 5.5 21.9145 5.5 20.4923L5.5 3.48349Z" fill={cor} />
+                <path d="M5.5 3.48349C5.5 2.23523 6.93571 1.5331 7.92098 2.29951L21.4353 12.8119C22.5626 13.6887 21.9425 15.4958 20.5143 15.4958H13.6619C13.1574 15.4958 12.6806 15.7267 12.3676 16.1224L8.17661 21.4226C7.2945 22.5382 5.5 21.9145 5.5 20.4923L5.5 3.48349ZM20.5143 13.9958L7 3.48349L7 20.4923L11.191 15.192C11.7884 14.4365 12.6987 13.9958 13.6619 13.9958H20.5143Z" fill="#0b0b10" />
               </svg>
               <span className="cursor-nome">{nome}</span>
               {c.bolha && (

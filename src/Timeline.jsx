@@ -55,6 +55,8 @@ export default function Timeline({
   interagiu,
   desfazer,
   refazer,
+  realce,
+  soltarAsset,
 }) {
   const D = projeto.duracao;
   const segAtual = frame / projeto.fps;
@@ -158,7 +160,15 @@ export default function Timeline({
   };
 
   return (
-    <section className="timeline">
+    <section
+      className={`timeline ${realce ? 'com-realce' : ''}`}
+      onDragOver={(e) => e.dataTransfer.types.includes('application/x-asset') && e.preventDefault()}
+      onDrop={(e) => {
+        const r = reguaRef.current?.getBoundingClientRect();
+        const t = r && e.clientX >= r.left ? limitar(((e.clientX - r.left) / r.width) * D, 0, D) : undefined;
+        soltarAsset?.(e, t);
+      }}
+    >
       <div className="tl-barra">
         <span className="tl-barra-rot">Adicionar</span>
         <button onClick={() => adicionar('texto')}>T Texto</button>
@@ -235,7 +245,7 @@ export default function Timeline({
                       <div
                         key={c.id}
                         data-clipe={c.id}
-                        className={`clipe ${d ? 'editando' : ''} ${rm ? 'removendo' : ''} ${nascendo[c.id] ? 'nascendo' : ''} ${sel ? 'selecionado' : ''} ${c.oculto ? 'oculto' : ''}`}
+                        className={`clipe ${realce?.includes(c.id) ? 'realcado' : ''} ${d ? 'editando' : ''} ${rm ? 'removendo' : ''} ${nascendo[c.id] ? 'nascendo' : ''} ${sel ? 'selecionado' : ''} ${c.oculto ? 'oculto' : ''}`}
                         style={{
                           left: `${(c.inicio / D) * 100}%`,
                           width: `${(c.duracao / D) * 100}%`,

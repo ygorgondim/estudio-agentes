@@ -11,6 +11,8 @@ para editar tudo à mão e exportar em MP4.
 - **Biblioteca de vídeos**: todos os seus vídeos com miniatura; criar, duplicar, apagar (vai para a lixeira).
 - **Editor ao vivo**: cursores dos agentes, planos com barra de progresso, recados entre agentes,
   gráfico de atividade e **replay** da edição inteira (1×–8×).
+- **Código ao vivo**: aba `</> Código` com o vídeo escrito como JSX; as linhas que um agente mexe acendem na cor dele e aparecem sendo digitadas.
+- **Assets e voz**: coluna da esquerda com personagens, imagens, objetos 3D, cenários, sons e fontes do vídeo (quantas vezes cada um é usado; passe o mouse para ver onde; clique ou arraste para adicionar) e a narração com a forma de onda e o progresso.
 - **Edição manual**: arrastar objetos na prévia, redimensionar pelos cantos, mover e aparar clipes
   na timeline, editar textos, cores, áudio e legendas no painel Propriedades. `Ctrl+Z` desfaz.
 - **Formatos**: 16:9 (1920×1080), vertical 9:16 (Reels, TikTok, Shorts), 1:1 e 4:5.

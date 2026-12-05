@@ -5,7 +5,9 @@ import Timeline from './Timeline.jsx';
 import Inspetor from './Inspetor.jsx';
 import Selecao from './Selecao.jsx';
 import { Atividade, PainelAgentes, Registro } from './Paineis.jsx';
-import { ARRASTAVEL, EXT_AUDIO, EXT_IMAGEM, NOME_TIPO, NOVOS } from './esquema.js';
+import PainelCodigo from './Codigo.jsx';
+import { PainelAssets, PainelVoz } from './Assets.jsx';
+import { ARRASTAVEL, EXT_AUDIO, EXT_IMAGEM, EXT_MODELO, NOME_TIPO, NOVOS } from './esquema.js';
 
 const FORMATOS = { '16:9': 'horizontal', '9:16': 'vertical', '1:1': 'quadrado', '4:5': 'retrato' };
 import { HUMANO, acao, arred, baseMidia, carregarPicos, enviarArquivo, escolherArquivo, esperar, lerPref, limitar, salvarPref, t1, tempoVideo, urlExport, usarVideo } from './util.js';
@@ -101,6 +103,12 @@ export default function Editor({ video, voltar, ativo }) {
   const selecionadoRef = useRef(null);
   const [midia, setMidia] = useState([]);
   const [aba, setAba] = useState('registro');
+  const [abaEsq, setAbaEsq] = useState(() => lerPref('abaEsq', 'agentes'));
+  const [mostrarCodigo, setMostrarCodigo] = useState(() => lerPref('codigo', true));
+  const [realce, setRealce] = useState(null); // clipes que usam o asset sob o mouse
+  useEffect(() => salvarPref('abaEsq', abaEsq), [abaEsq]);
+  useEffect(() => salvarPref('codigo', mostrarCodigo), [mostrarCodigo]);
+  const fecharCodigo = useCallback(() => setMostrarCodigo(false), []);
   const [replay, setReplay] = useState({ ativo: false, vel: 4, pos: 0, total: 0 });
   const [vistos, setVistos] = useState(null); // agentes já vistos no replay
   const [exportacao, setExportacao] = useState({ estado: 'parado' });
@@ -701,6 +709,78 @@ export default function Editor({ video, voltar, ativo }) {
   }, [projeto !== null]);
 
   // ---------- comandos ----------
+  const criarClipe = async (corpo, ini, dur) => {
+    try {
+      const r = await acao({ acao: 'adicionar', ...corpo, inicio: +ini.toFixed(2), duracao: +dur.toFixed(2) });
+      setSelecionado(r.id);
+      return r.id;
+    } catch (e) {
+      avisar(e.message);
+    }
+  };
+  const corpoAudio = async (nome, ini, D) => {
+    let durArq = D;
+    try {
+      durArq = (await carregarPicos(nome)).duracao;
+    } catch {}
+    let dur = Math.min(durArq, D - ini);
+    if (dur < 0.3) {
+      ini = 0;
+      dur = Math.min(durArq, D);
+    }
+    return { ini, dur, corpo: { trilha: 'audio', nome: nome.replace(/.[^.]+$/, ''), props: { arquivo: nome, volume: 1, fadeIn: 0, fadeOut: 0.5, corteInicio: 0 } } };
+  };
+  // asset da coluna da esquerda → clipe novo (no ponto atual ou onde foi solto na timeline)
+  const adicionarAsset = async (chave, tempo) => {
+    interagiu();
+    const p = projetoRef.current;
+    const D = p.duracao;
+    let ini = arred(tempo ?? frame / p.fps, 0.1);
+    let dur = Math.min(3, D - ini);
+    if (dur < 0.5) {
+      ini = Math.max(0, D - 3);
+      dur = Math.min(3, D);
+    }
+    const i = chave.indexOf(':');
+    const tipo = chave.slice(0, i);
+    const valor = chave.slice(i + 1);
+    let corpo;
+    if (tipo === 'img') corpo = { trilha: 'personagens', nome: valor.replace(/.[^.]+$/, ''), props: { imagem: valor, tamanho: 500, x: 50, y: 50, animacao: 'fade' } };
+    else if (tipo === 'emoji') corpo = { trilha: 'personagens', nome: 'Personagem', props: { emoji: valor, tamanho: 260, x: 50, y: 50, animacao: 'pop' } };
+    else if (tipo === 'som') ({ ini, dur, corpo } = await corpoAudio(valor, ini, D));
+    else if (tipo === 'glb') corpo = { trilha: 'objetos3d', nome: valor.replace(/.[^.]+$/, ''), props: { objeto: 'modelo', arquivo: valor, x: 0, y: 0, z: 0 } };
+    else if (tipo === 'obj') corpo = { trilha: 'objetos3d', nome: valor, props: { objeto: valor, x: 0, y: 0, z: 0 } };
+    else if (tipo === 'cen') {
+      corpo = { trilha: 'cena3d', nome: 'Cenário', props: { cenario: valor } };
+      dur = D - ini;
+    } else if (tipo === 'fonte') {
+      // fonte: aplica no texto/legenda selecionado; sem seleção, cria um texto com ela
+      const sel = p.clipes.find((c) => c.id === selecionadoRef.current);
+      if (sel && (sel.tipo === 'texto' || sel.tipo === 'legenda' || sel.tipo === 'grafico')) return editar(sel.id, { props: { fonte: valor } }, { imediato: true });
+      corpo = { ...NOVOS.texto, props: { ...NOVOS.texto.props, fonte: valor, texto: valor } };
+    }
+    if (corpo) await criarClipe(corpo, ini, dur);
+  };
+  const abrirAsset = useCallback((ids) => {
+    const c = projetoRef.current.clipes.find((x) => x.id === ids[0]);
+    if (!c) return;
+    setSelecionado(c.id);
+    irPara(c.inicio + Math.min(0.8, c.duracao / 2));
+  }, []);
+  const enviarAsset = useCallback(async () => {
+    const f = await escolherArquivo([EXT_IMAGEM, EXT_AUDIO, EXT_MODELO].join(','));
+    if (f) enviarMidia(f);
+  }, [enviarMidia]);
+  const soltarAsset = (e, tempo) => {
+    const chave = e.dataTransfer.getData('application/x-asset');
+    if (!chave) return;
+    e.preventDefault();
+    adicionarAsset(chave, tempo);
+  };
+  const adicionarRef = useRef(adicionarAsset);
+  adicionarRef.current = adicionarAsset;
+  const adicionarAssetEstavel = useCallback((chave, tempo) => adicionarRef.current(chave, tempo), []);
+
   const adicionar = async (tipo) => {
     interagiu();
     const p = projetoRef.current;
@@ -990,10 +1070,26 @@ export default function Editor({ video, voltar, ativo }) {
       </header>
 
       <main className="meio">
-        <PainelAgentes lista={listaAgentes} atividade={atividade} planos={planos} edicoes={edicoes} recados={recadosVis} replay={replay.ativo} />
+        <div className="coluna-esq">
+          <div className="abas abas-esq">
+            <button className={abaEsq === 'agentes' ? 'on' : ''} onClick={() => setAbaEsq('agentes')}>
+              Agentes {ativos.length > 0 && <span className="cont vivo">{ativos.length}</span>}
+            </button>
+            <button className={abaEsq === 'assets' ? 'on' : ''} onClick={() => setAbaEsq('assets')}>
+              Assets <span className="cont">{midia.length}</span>
+            </button>
+          </div>
+          {abaEsq === 'agentes' ? (
+            <PainelAgentes lista={listaAgentes} atividade={atividade} planos={planos} edicoes={edicoes} recados={recadosVis} replay={replay.ativo} />
+          ) : (
+            <PainelAssets projeto={projeto} midia={midia} destaques={destaques} realcar={setRealce} abrir={abrirAsset} adicionarAsset={adicionarAssetEstavel} enviar={enviarAsset} />
+          )}
+          <PainelVoz projeto={projeto} tempo={Math.round(segAtual * 20) / 20} tocando={tocando} irPara={irPara} />
+        </div>
 
         <section className="centro">
-          <div className="palco">
+          <div className="centro-topo">
+          <div className="palco" onDragOver={(e) => e.dataTransfer.types.includes('application/x-asset') && e.preventDefault()} onDrop={(e) => soltarAsset(e)}>
             <div className={`tela ${replay.ativo ? 'em-replay' : ''}`} ref={telaRef} style={{ '--ar': projeto.largura / projeto.altura }}>
               <Player
                 ref={playerRef}
@@ -1023,6 +1119,19 @@ export default function Editor({ video, voltar, ativo }) {
               )}
             </div>
           </div>
+          {mostrarCodigo && (
+            <PainelCodigo
+              projeto={projeto}
+              destaques={destaques}
+              removendo={removendo}
+              selecionado={selecionado}
+              selecionar={setSelecionado}
+              tempo={Math.round(segAtual * 10) / 10}
+              seguir={seguir}
+              fechar={fecharCodigo}
+            />
+          )}
+          </div>
           <div className="transporte">
             <button onClick={() => irPara(0)} title="Início (Home)">
               ⏮
@@ -1034,6 +1143,9 @@ export default function Editor({ video, voltar, ativo }) {
               {tempoVideo(segAtual)} <em>/ {tempoVideo(D)}</em>
             </span>
             <span className="frame">frame {frame}</span>
+            <button className={`botao-codigo ${mostrarCodigo ? 'on' : ''}`} onClick={() => setMostrarCodigo((v) => !v)} title="Mostrar o vídeo como código">
+              {'</>'} Código
+            </button>
           </div>
         </section>
 
@@ -1087,6 +1199,8 @@ export default function Editor({ video, voltar, ativo }) {
         interagiu={interagiu}
         desfazer={desfazer}
         refazer={refazer}
+        realce={realce}
+        soltarAsset={soltarAsset}
       />
 
       <Selecao

@@ -1,0 +1,12 @@
+node_modules/
+# vídeos, mídias e MP4s ficam só neste computador (veja "Sincronizar os vídeos" no README)
+videos/
+exportacoes/
+public/midia/
+projeto.json
+historico.jsonl
+sessao.json
+estudio.config.json
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

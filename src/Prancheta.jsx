@@ -79,7 +79,8 @@ export function Prancheta({ agente, cor, nome, tipo = 'objeto', id, kit, partes 
 
   const tracos = RABISCOS[tipo] || RABISCOS.objeto;
   // as partes vão sendo marcadas; a última fica "desenhando" até o kit ficar pronto
-  const feitas = pronto ? partes.length : Math.min(partes.length - 1, Math.floor((agora - inicio) / 1800));
+  // com objeto real, cada salvamento do kit conclui uma parte; sem ele, avança com o tempo
+  const feitas = pronto ? partes.length : Math.min(partes.length - 1, id ? versao : Math.floor((agora - inicio) / 1800));
   const ciclo = Math.floor((agora - inicio) / (tracos.length * 700 + 1500)); // redesenha em loop
   const mostrarModelo = !!etapas;
 

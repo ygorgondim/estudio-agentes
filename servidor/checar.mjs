@@ -116,7 +116,8 @@ export function checar(projeto, midia = []) {
     if (fim < projeto.duracao - 0.05) out.push(`sem fundo entre ${s(fim)} e ${s(projeto.duracao)}`);
   }
   const fimConteudo = Math.max(0, ...visiveis.filter((c) => !['fundo', 'cena3d', 'audio', 'efeito', 'camera'].includes(c.tipo)).map((c) => c.inicio + c.duracao));
-  if (visiveis.length && fimConteudo < projeto.duracao - 1.5) out.push(`nada acontece depois de ${s(fimConteudo)} (o vídeo vai até ${s(projeto.duracao)})`);
+  const temConteudo = visiveis.some((c) => !['fundo', 'cena3d', 'audio', 'efeito', 'camera'].includes(c.tipo));
+  if (temConteudo && fimConteudo < projeto.duracao - 1.5) out.push(`nada acontece depois de ${s(fimConteudo)} (o vídeo vai até ${s(projeto.duracao)})`);
 
   // 4. mídia
   for (const c of visiveis) {

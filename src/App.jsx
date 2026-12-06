@@ -50,8 +50,10 @@ export default function App() {
       else if (ev.tipo === 'ativo') {
         setDados((d) => d && { ...d, ativo: ev.video });
         carregar();
-        // um agente criou um vídeo novo: abre na tela para acompanhar ao vivo
-        if (ev.criado && ev.por !== HUMANO && lerPref('seguir', true)) abrirVideo(ev.video);
+        // um agente criou ou abriu outro vídeo para trabalhar: a tela vai junto, para acompanhar ao vivo
+        // (preferência própria; não confundir com "Seguir agentes" do editor, que só move a agulha)
+        const naTela = decodeURIComponent((location.hash.match(/^#\/v\/([^/?]+)/) || [])[1] || '');
+        if (ev.por !== HUMANO && ev.video && ev.video !== naTela && lerPref('abrirNovos', true)) abrirVideo(ev.video);
       }
     };
     return () => es.close();

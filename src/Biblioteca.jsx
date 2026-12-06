@@ -195,8 +195,8 @@ export default function Biblioteca({ dados, conectado, abrir }) {
   };
   const [toast, setToast] = useState(null);
   const [busca, setBusca] = useState('');
-  const [seguir, setSeguir] = useState(() => lerPref('seguir', true));
-  useEffect(() => salvarPref('seguir', seguir), [seguir]);
+  const [seguir, setSeguir] = useState(() => lerPref('abrirNovos', true));
+  useEffect(() => salvarPref('abrirNovos', seguir), [seguir]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 4500);
@@ -220,7 +220,7 @@ export default function Biblioteca({ dados, conectado, abrir }) {
         </div>
         <div className="topo-dir">
           <input className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} />
-          <label className="alternar" title="Quando o Claude criar um vídeo, ele abre sozinho para você assistir">
+          <label className="alternar" title="Quando o Claude criar um vídeo ou passar a trabalhar em outro, ele abre sozinho para você assistir">
             <input type="checkbox" checked={seguir} onChange={(e) => setSeguir(e.target.checked)} /> Abrir vídeos novos dos agentes
           </label>
           <span className={`ao-vivo ${conectado ? 'on' : ''}`}><i className="ponto-vivo" /> {conectado ? 'ao vivo' : 'desconectado'}</span>

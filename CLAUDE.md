@@ -167,10 +167,11 @@ assim…", uma pasta com um projeto antigo, referências):
      nevoa?, sol?, pos? }`; `atualizar` roda a cada quadro com `{t, tVideo, props, camera, objeto}`.
      **Sem `import`** no `kit.js`: tudo vem pelo `ctx`. Anime só em função de `t` (nada de
      `Math.random` solto ou relógio), para a exportação sair igual à prévia.
-   **Mostre o desenho no estúdio (sem custo):** antes de escrever cada objeto, personagem ou
-   cenário, rode `node agente.mjs Arte desenhar '{"nome":"Robô","id":"robo","tipo":"personagem","partes":["cabeça","corpo","braços"]}'`.
-   O editor mostra a Arte rabiscando numa prancheta; quando você salva o `kit.js`, ela vira a
-   miniatura 3D pronta. Para vários, um `desenhar` por vez, logo antes de cada um.
+   **Mostre o desenho no estúdio, em tempo real (sem custo):** para cada objeto, personagem ou
+   cenário: rode `node agente.mjs Arte desenhar '{"nome":"Robô","id":"robo","tipo":"personagem","partes":["corpo","cabeça","braços"]}'`,
+   depois escreva-o no `kit.js` **em 2 a 4 edições** (a base primeiro e salve; depois os
+   detalhes, uma parte por edição). A cada salvamento a prancheta mostra o objeto real ganhando
+   as peças novas. No fim: `node agente.mjs Arte desenhar '{"pronto":true}'`.
 3. Escreva o `GUIA.md`: estrutura dos episódios, câmeras e poses disponíveis, regras da série.
 4. Rode `node agente.mjs kits`, crie um vídeo de teste curto com o kit e confira com `olhar`
    e no navegador antes de usar de verdade.

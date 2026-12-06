@@ -393,7 +393,7 @@ export default function Editor({ video, voltar, ativo }) {
         const n = Object.keys(pranchetas).length;
         const x = tela ? tela.left + 16 + n * 24 : 80;
         const y = tela ? tela.top + 16 + n * 24 : 120;
-        setPranchetas((p) => ({ ...p, [agente]: { nome: ev.nome, tipo: ev.desenho, id: ev.id, kit: ev.kit, partes: ev.partes || [], inicio: Date.now(), pronto: 0, x, y } }));
+        setPranchetas((p) => ({ ...p, [agente]: { nome: ev.nome, tipo: ev.desenho, id: ev.id, kit: ev.kit, partes: ev.partes || [], inicio: Date.now(), pronto: 0, versao: 0, x, y } }));
         await esperar(60);
         // rabisca sobre a prancheta
         const cx = x + 150;
@@ -606,8 +606,8 @@ export default function Editor({ video, voltar, ativo }) {
       return;
     }
     if (ev.tipo === 'kits') {
-      // o kit salvo foi recarregado: os desenhos em andamento ficam prontos
-      setPranchetas((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.pronto ? v : { ...v, pronto: Date.now() }])));
+      // o kit salvo foi recarregado: as pranchetas redesenham o objeto com as peças novas
+      setPranchetas((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { ...v, versao: (v.versao || 0) + 1 }])));
       fetch('/api/kits')
         .then((r) => r.json())
         .then((r) => setKits((r.kits || []).filter((k) => !k.erro)))

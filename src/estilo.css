@@ -500,8 +500,9 @@ button .ic-svg, .botao .ic-svg, .mini-botao .ic-svg { vertical-align: middle; }
 .pr-traco { fill: none; stroke: #2b2b3a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 400; stroke-dashoffset: 400; animation: pr-risca 2.4s ease-in-out forwards; }
 .pr-traco.cor { stroke: var(--cor); stroke-width: 3; }
 @keyframes pr-risca { to { stroke-dashoffset: 0; } }
-.pr-papel.pronto { background: #101018; }
-.pr-papel img { width: 100%; height: 100%; object-fit: contain; animation: pr-revela 0.8s ease-out; }
+.pr-papel.pronto { background: #101018; background-image: linear-gradient(#0000 23px, #ffffff0d 24px), linear-gradient(90deg, #0000 23px, #ffffff0d 24px); background-size: 24px 24px; }
+.pr-papel img { width: 100%; height: 100%; object-fit: contain; }
+.pr-contador { position: absolute; left: 8px; bottom: 8px; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 99px; background: #0009; color: #fff; }
 @keyframes pr-revela { from { opacity: 0; transform: scale(0.85) rotate(-4deg); filter: blur(6px); } }
 .pr-carimbo { position: absolute; right: 8px; bottom: 8px; font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 3px 7px; border-radius: 99px; background: #06d6a0; color: #062b22; animation: pr-entra 0.4s; }
 .pr-partes { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }

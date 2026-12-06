@@ -1,7 +1,7 @@
 // Prancheta: aparece quando um agente está desenhando um objeto, personagem ou cenário do kit.
 // É só visual (o desenho de verdade é o código do kit.js); quando o kit recarrega, mostra o resultado.
 import React, { useEffect, useState } from 'react';
-import { Miniatura3D } from './Miniatura3D.jsx';
+import { gerarEtapas } from './Miniatura3D.jsx';
 import { baseMidia } from './util.js';
 
 // rabiscos de rascunho por tipo (coordenadas num papel de 300×150)
@@ -29,7 +29,35 @@ const RABISCOS = {
   ],
 };
 
-export function Prancheta({ agente, cor, nome, tipo = 'objeto', id, kit, partes = [], inicio, pronto, x, y, fechar }) {
+export function Prancheta({ agente, cor, nome, tipo = 'objeto', id, kit, partes = [], inicio, pronto, versao = 0, x, y, fechar }) {
+  // o desenho real: o objeto do kit.js montado peça por peça; refaz a cada vez que o kit é salvo
+  const [etapas, setEtapas] = useState(null);
+  const [quadro, setQuadro] = useState(0);
+  const vistas = React.useRef(0);
+  useEffect(() => {
+    if (!id) return;
+    let vivo = true;
+    gerarEtapas({ id, kit, midiaBase: baseMidia(), cenario: tipo === 'cenario' })
+      .then((r) => {
+        if (!vivo || !r) return;
+        setEtapas(r);
+        // ao salvar de novo, começa de onde parou: só as peças novas "aparecem desenhando"
+        setQuadro(Math.min(vistas.current, r.fotos.length - 1));
+      })
+      .catch((e) => console.warn('[prancheta]', e.message));
+    return () => {
+      vivo = false;
+    };
+  }, [id, kit, versao]);
+  useEffect(() => {
+    if (!etapas || quadro >= etapas.fotos.length - 1) return;
+    const t = setTimeout(() => {
+      setQuadro((q) => q + 1);
+      vistas.current = Math.max(vistas.current, quadro + 2);
+    }, 260);
+    return () => clearTimeout(t);
+  }, [etapas, quadro]);
+
   const [agora, setAgora] = useState(Date.now());
   const [saindo, setSaindo] = useState(false);
   useEffect(() => {
@@ -53,7 +81,7 @@ export function Prancheta({ agente, cor, nome, tipo = 'objeto', id, kit, partes 
   // as partes vão sendo marcadas; a última fica "desenhando" até o kit ficar pronto
   const feitas = pronto ? partes.length : Math.min(partes.length - 1, Math.floor((agora - inicio) / 1800));
   const ciclo = Math.floor((agora - inicio) / (tracos.length * 700 + 1500)); // redesenha em loop
-  const mostrarModelo = pronto && id && tipo !== 'cenario';
+  const mostrarModelo = !!etapas;
 
   return (
     <div className={`prancheta ${saindo ? 'saindo' : ''}`} style={{ left: x, top: y, '--cor': cor }}>
@@ -63,7 +91,10 @@ export function Prancheta({ agente, cor, nome, tipo = 'objeto', id, kit, partes 
       <div className="pr-nome">{nome}</div>
       <div className={`pr-papel ${mostrarModelo ? 'pronto' : ''}`}>
         {mostrarModelo ? (
-          <Miniatura3D chave={`${kit || ''}|obj:${id}|${pronto}`} pedido={{ id, kit, midiaBase: baseMidia() }} icone={<span>✓</span>} />
+          <>
+            <img src={etapas.fotos[quadro]} alt="" key={quadro === etapas.fotos.length - 1 ? 'fim' : 'meio'} />
+            {!pronto && <span className="pr-contador">{Math.min(etapas.pecas, Math.round(((quadro + 1) / etapas.fotos.length) * etapas.pecas))}/{etapas.pecas} peças</span>}
+          </>
         ) : (
           <svg viewBox="0 0 300 150" key={pronto ? 'fim' : ciclo}>
             {tracos.map((d, i) => (

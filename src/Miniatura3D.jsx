@@ -2,7 +2,7 @@
 // Um único renderizador desenha cada objeto uma vez, em fila, e guarda a imagem.
 import React, { useEffect, useState } from 'react';
 import * as THREE from 'three';
-import { acharObjeto, ferramentas } from './Cena3D.jsx';
+import { acharCenario, acharObjeto, ferramentas } from './Cena3D.jsx';
 
 const TAM = 160;
 const cache = new Map(); // chave -> dataURL | null (falhou)
@@ -88,4 +88,56 @@ export function Miniatura3D({ chave, pedido, icone }) {
   const url = useMiniatura3D(chave, pedido);
   if (url) return <img src={url} alt="" />;
   return <span className="asset-mini-ic">{icone}</span>;
+}
+
+// Etapas do desenho: monta o objeto real e fotografa peça por peça (para a prancheta).
+// Câmera fixa no objeto inteiro; a cada etapa aparece mais uma peça (na ordem em que o kit.js as criou).
+const TAM_ETAPA = 300;
+let rendEtapas = null;
+export async function gerarEtapas({ id, kit, midiaBase, cenario }, maxEtapas = 28) {
+  const achado = cenario ? acharCenario(id, kit) : acharObjeto(id, kit);
+  if (!achado) return null;
+  const ctx = { ...ferramentas(midiaBase, achado.kit), formato: { largura: 1080, altura: 1080 } };
+  const props = padroes(achado.def.props);
+  const r = await achado.def.criar({ ...ctx, props });
+  const objeto = r?.objeto;
+  if (!objeto) return null;
+  try {
+    r?.atualizar?.({ t: 0, tVideo: 0, props, objeto, camera: null });
+  } catch {}
+  if (!rendEtapas) {
+    rendEtapas = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    rendEtapas.setSize(TAM_ETAPA, TAM_ETAPA);
+    rendEtapas.outputColorSpace = THREE.SRGBColorSpace;
+  }
+  const cena = new THREE.Scene();
+  cena.add(new THREE.HemisphereLight('#ffffff', '#3a3a48', 1.6));
+  const sol = new THREE.DirectionalLight('#ffffff', 2.2);
+  sol.position.set(3, 5, 4);
+  cena.add(sol);
+  cena.add(objeto);
+  objeto.updateMatrixWorld(true);
+  const caixa = new THREE.Box3().setFromObject(objeto);
+  if (caixa.isEmpty()) return null;
+  const centro = caixa.getCenter(new THREE.Vector3());
+  const raio = caixa.getBoundingSphere(new THREE.Sphere()).radius || 1;
+  const cam = new THREE.PerspectiveCamera(30, 1, raio / 100, raio * 100);
+  const dist = (raio / Math.sin(THREE.MathUtils.degToRad(15))) * 1.05;
+  cam.position.copy(centro).add(new THREE.Vector3(0.55, 0.4, 1).normalize().multiplyScalar(dist));
+  cam.lookAt(centro);
+  rendEtapas.setClearColor(0x000000, 0);
+
+  const pecas = [];
+  objeto.traverse((o) => (o.isMesh || o.isLine || o.isPoints || o.isSprite) && o.visible && pecas.push(o));
+  if (!pecas.length) return null;
+  // agrupa peças para caber em maxEtapas
+  const passo = Math.ceil(pecas.length / maxEtapas);
+  const fotos = [];
+  pecas.forEach((p) => (p.visible = false));
+  for (let i = 0; i < pecas.length; i += passo) {
+    for (let j = i; j < Math.min(i + passo, pecas.length); j++) pecas[j].visible = true;
+    rendEtapas.render(cena, cam);
+    fotos.push(rendEtapas.domElement.toDataURL('image/png'));
+  }
+  return { fotos, pecas: pecas.length };
 }

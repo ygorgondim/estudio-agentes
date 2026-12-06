@@ -391,6 +391,16 @@ async function executar(corpo) {
       return { ok: true };
     }
 
+    case 'desenhar': {
+      // só visual: mostra a prancheta enquanto o agente escreve um objeto/cenário no kit.js
+      const nome = String(corpo.nome || corpo.id || '').slice(0, 60);
+      if (!nome && !corpo.pronto) throw new Error('falta "nome" (o que está sendo desenhado)');
+      const tipo = ['objeto', 'cenario', 'personagem'].includes(corpo.tipo) ? corpo.tipo : 'objeto';
+      const partes = Array.isArray(corpo.partes) ? corpo.partes.slice(0, 8).map((p) => String(p).slice(0, 40)) : [];
+      transmitir(v, { acao, agente, nome, desenho: tipo, id: corpo.id ? String(corpo.id) : undefined, partes, pronto: !!corpo.pronto, kit: corpo.kit || projeto.kit });
+      return { ok: true };
+    }
+
     case 'plano': {
       const tarefas = corpo.tarefas;
       if (!Array.isArray(tarefas) || !tarefas.length) throw new Error('"tarefas" precisa ser uma lista de textos');

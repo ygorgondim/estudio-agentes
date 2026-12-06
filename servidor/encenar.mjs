@@ -16,7 +16,7 @@
 //   {"ref":"titulo1"} no json do adicionar → depois use "@titulo1" no lugar do id
 // entrar, plano e sair são automáticos.
 
-const PAUSA = { pensar: 1500, plano: 900, feito: 500, entrar: 700, sair: 600, olhar: 900, avisar: 1100, legendar: 1500, midia: 700 };
+const PAUSA = { pensar: 1500, plano: 900, feito: 500, entrar: 700, sair: 600, olhar: 900, avisar: 1100, legendar: 1500, midia: 700, desenhar: 2500 };
 const PAUSA_EDICAO = 1000;
 
 let atual = { estado: 'parado' };

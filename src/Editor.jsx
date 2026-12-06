@@ -8,6 +8,7 @@ import { Atividade, PainelAgentes, Registro } from './Paineis.jsx';
 import PainelCodigo from './Codigo.jsx';
 import { Ic } from './Icone.jsx';
 import { PainelAssets, PainelVoz } from './Assets.jsx';
+import { Prancheta } from './Prancheta.jsx';
 import { ARRASTAVEL, EXT_AUDIO, EXT_IMAGEM, EXT_MODELO, NOME_TIPO, NOVOS } from './esquema.js';
 
 const FORMATOS = { '16:9': 'horizontal', '9:16': 'vertical', '1:1': 'quadrado', '4:5': 'retrato' };
@@ -32,6 +33,8 @@ function descrever(ev) {
       return `entrou no projeto${ev.papel ? ` como ${ev.papel}` : ''}`;
     case 'pensar':
       return ev.mensagem;
+    case 'desenhar':
+      return ev.pronto ? `terminou o desenho${ev.nome ? ` de ${ev.nome}` : ''}` : `começou a desenhar ${ev.desenho === 'cenario' ? 'o cenário' : ev.desenho === 'personagem' ? 'o personagem' : 'o objeto'} ${ev.nome}`;
     case 'plano':
       return `montou um plano com ${ev.plano?.length} tarefas`;
     case 'feito':
@@ -95,6 +98,7 @@ export default function Editor({ video, voltar, ativo }) {
   const [planos, setPlanos] = useState({});
   const [recadosVis, setRecadosVis] = useState({});
   const [linhasRecado, setLinhasRecado] = useState([]);
+  const [pranchetas, setPranchetas] = useState({}); // agente → o que está desenhando (objeto/cenário do kit)
   const [conectado, setConectado] = useState(false);
   const [seguir, setSeguir] = useState(() => lerPref('seguir', true));
   const seguirRef = useRef(seguir);
@@ -378,6 +382,26 @@ export default function Editor({ video, voltar, ativo }) {
         await esperar(Math.min(1800, 600 + ev.mensagem.length * 15) * vel);
         break;
       }
+      case 'desenhar': {
+        if (ev.pronto) {
+          setPranchetas((p) => (p[agente] ? { ...p, [agente]: { ...p[agente], pronto: Date.now() } } : p));
+          status(agente, 'ativo', `desenhou ${ev.nome || ''}`);
+          break;
+        }
+        status(agente, 'desenhando', `desenhando ${ev.nome}`);
+        const tela = telaRef.current?.getBoundingClientRect();
+        const n = Object.keys(pranchetas).length;
+        const x = tela ? tela.left + 16 + n * 24 : 80;
+        const y = tela ? tela.top + 16 + n * 24 : 120;
+        setPranchetas((p) => ({ ...p, [agente]: { nome: ev.nome, tipo: ev.desenho, id: ev.id, kit: ev.kit, partes: ev.partes || [], inicio: Date.now(), pronto: 0, x, y } }));
+        await esperar(60);
+        // rabisca sobre a prancheta
+        const cx = x + 150;
+        const cy = y + 110;
+        await mover(agente, { x: cx - 50, y: cy - 30 }, vel);
+        for (const [dx, dy] of [[40, -10], [-20, 30], [50, 25], [-40, 10]]) await mover(agente, { x: cx + dx, y: cy + dy }, vel * 0.6);
+        break;
+      }
       case 'plano': {
         status(agente, 'planejando', `plano com ${ev.plano.length} tarefas`);
         await mover(agente, posAgente(agente), vel);
@@ -582,6 +606,8 @@ export default function Editor({ video, voltar, ativo }) {
       return;
     }
     if (ev.tipo === 'kits') {
+      // o kit salvo foi recarregado: os desenhos em andamento ficam prontos
+      setPranchetas((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.pronto ? v : { ...v, pronto: Date.now() }])));
       fetch('/api/kits')
         .then((r) => r.json())
         .then((r) => setKits((r.kits || []).filter((k) => !k.erro)))
@@ -1233,6 +1259,9 @@ export default function Editor({ video, voltar, ativo }) {
             );
           })}
         </svg>
+        {Object.entries(pranchetas).map(([nome, p]) => (
+          <Prancheta key={nome + p.inicio} agente={nome} cor={agentes[nome]?.cor || '#fff'} {...p} fechar={() => setPranchetas((x) => (x[nome]?.inicio === p.inicio ? (({ [nome]: _, ...r }) => r)(x) : x))} />
+        ))}
         {Object.entries(cursores).map(([nome, c]) => {
           const cor = agentes[nome]?.cor || '#fff';
           return (

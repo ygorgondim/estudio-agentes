@@ -34,6 +34,7 @@ que você não passar.
 | `feito` | `{"n":1}` | marca a tarefa n (começa em 1) do seu plano como concluída |
 | `pensar` | `{"mensagem":"..."}` | balão de pensamento no seu cursor (curto, 1 frase) |
 | `avisar` | `{"para":"Nome","mensagem":"..."}` | manda um recado para outro agente (ele vê no `ver`) |
+| `desenhar` | `{"nome":"Robô","id":"robo","tipo":"personagem","partes":["cabeça","corpo"]}` | só visual: abre uma prancheta no editor mostrando que você está desenhando um objeto, personagem ou cenário do kit (`tipo`: `objeto`, `personagem` ou `cenario`; `id` é a chave em `objetos` do kit.js, para mostrar a miniatura pronta). Fecha sozinha quando o kit salvo recarrega, ou com `{"pronto":true}` |
 | `olhar` | `{"id":"tx3"}` ou `{"tempo":4.5}` | leva o cursor até um clipe ou momento, sem mudar nada |
 | `adicionar` | `{"trilha","inicio","duracao","nome","props"}` | cria um clipe; devolve o `id` |
 | `alterar` | `{"id", "inicio"?, "duracao"?, "nome"?, "props"?}` | muda um clipe (props são mescladas; `null` apaga uma prop) |

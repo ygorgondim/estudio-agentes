@@ -95,8 +95,9 @@ const ESTADO_ACAO = {
   desfazer: 'editando',
   refazer: 'editando',
   entrar: 'chegando',
+  desenhar: 'desenhando',
 };
-const COR_ESTADO = { pensando: '#ffd166', planejando: '#b388ff', examinando: '#4cc9f0', conversando: '#f15bb5', chegando: '#8b8ba0' };
+const COR_ESTADO = { pensando: '#ffd166', planejando: '#b388ff', examinando: '#4cc9f0', conversando: '#f15bb5', chegando: '#8b8ba0', desenhando: '#ff9f43' };
 const EDITA = ['adicionar', 'alterar', 'remover'];
 
 export function Atividade({ log, agentes }) {

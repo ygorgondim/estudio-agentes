@@ -9,6 +9,8 @@
 // videos/<slug>/exportacoes/      MP4s exportados
 import fs from 'node:fs';
 import path from 'node:path';
+import { encenar, estadoEncenacao } from './encenar.mjs';
+import { checar } from './checar.mjs';
 import { PASTA_KITS, escanearKits, kit as metaKit, kitValido, listaKits, padroesDoKit, vigiarKits } from './kits.mjs';
 
 const RAIZ = path.resolve('.');
@@ -99,6 +101,7 @@ const salvarEstado = () => fs.writeFileSync(ARQ_ESTADO, JSON.stringify({ ativo: 
 const clientes = new Set();
 const cache = new Map(); // slug -> vídeo carregado
 let exportacao = { estado: 'parado' };
+let gerandoFolha = false;
 let porta = 5199;
 
 function enviar(obj) {
@@ -731,6 +734,38 @@ export function servidorDeAgentes() {
           if (req.method === 'POST' && rota === '/api/acao') {
             const corpo = await lerJsonReq(req);
             return json(res, 200, await executar(corpo));
+          }
+
+          if (req.method === 'POST' && rota === '/api/encenar') {
+            const plano = await lerJsonReq(req);
+            if (!estado.ativo) throw semVideo();
+            return json(res, 200, encenar(plano, executar));
+          }
+          if (req.method === 'GET' && rota === '/api/encenacao') {
+            return json(res, 200, { ok: true, ...estadoEncenacao() });
+          }
+          if (req.method === 'GET' && rota === '/api/checar') {
+            const v = obter(url.searchParams.get('video') || estado.ativo);
+            return json(res, 200, { ok: true, video: v.slug, problemas: checar(v.projeto, listarMidia(v)) });
+          }
+          if (req.method === 'POST' && rota === '/api/folha') {
+            const v = obter(url.searchParams.get('video') || estado.ativo);
+            if (exportando()) return json(res, 409, { ok: false, erro: 'espere a exportação terminar' });
+            if (gerandoFolha) return json(res, 409, { ok: false, erro: 'já estou gerando uma folha de contato' });
+            const corpo = await lerJsonReq(req);
+            gerandoFolha = true;
+            try {
+              fs.mkdirSync(v.pastaExport, { recursive: true });
+              const { folhaDeContato } = await import('./exportar.mjs');
+              const r = await folhaDeContato(copia(v.projeto), v.pastaExport, {
+                midiaBase: `http://localhost:${porta}/v/${v.slug}/midia/`,
+                urlPasta: `http://localhost:${porta}/v/${v.slug}/exportacoes/`,
+                tempos: Array.isArray(corpo.tempos) ? corpo.tempos.map(Number) : null,
+              });
+              return json(res, 200, { ok: true, ...r });
+            } finally {
+              gerandoFolha = false;
+            }
           }
 
           if (req.method === 'POST' && rota === '/api/upload') {

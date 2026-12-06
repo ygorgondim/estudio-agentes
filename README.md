@@ -79,6 +79,11 @@ do arquivo no pedido ao Claude.
 Só entra quem o vídeo precisa. Locutor e Sonoplasta usam os áudios que você trouxe ou que já
 estão nos assets; geram voz ou som com o ElevenLabs **só se você pedir**.
 
+**Modo encenado (padrão):** para gastar pouco, só o Diretor pensa. Ele escreve o vídeo inteiro
+num plano e o estúdio encena a equipe na tela (`node agente.mjs encenar plano.json`). A conferência
+é em texto (`checar`) e, se precisar, numa única imagem com um quadro por cena (`folha`), sem
+exportar. Para ter subagentes de verdade, cada um com sua IA, peça "equipe real".
+
 ## Kits: o estilo de cada série
 
 Se você faz uma série de vídeos com cara própria, empacote o estilo num **kit**: uma pasta

@@ -3,6 +3,9 @@
 //   node agente.mjs videos                      lista os vídeos (e qual está ativo / na tela)
 //   node agente.mjs ver [SeuNome]               mostra o vídeo ativo (e seus recados)
 //   node agente.mjs kits                        lista os kits (estilos de séries) e o que cada um traz
+//   node agente.mjs encenar plano.json          o estúdio encena a equipe inteira a partir de um plano (barato)
+//   node agente.mjs checar                      confere o vídeo ativo em texto (sobreposições, textos longos…)
+//   node agente.mjs folha [t1,t2]               uma imagem com um quadro por cena
 //   node agente.mjs <Agente> <acao> '<json>'    executa uma ação no vídeo ativo
 // Exemplo:
 //   node agente.mjs Diretor criar '{"titulo":"Promo de sexta","duracao":15}'
@@ -95,6 +98,47 @@ async function main() {
         break;
       }
     }
+    return;
+  }
+
+  if (primeiro === 'encenar') {
+    // node agente.mjs encenar plano.json  → o estúdio encena a equipe inteira; espera e mostra só o resumo
+    if (!acao) throw Object.assign(new Error('passe o arquivo do plano: node agente.mjs encenar plano.json'), { doServidor: true });
+    const fs = await import('node:fs');
+    let plano;
+    try {
+      plano = JSON.parse(fs.readFileSync(path.resolve(acao), 'utf8'));
+    } catch (e) {
+      throw Object.assign(new Error(`não consegui ler o plano (${e.message})`), { doServidor: true });
+    }
+    const r = await (await fetch(`${BASE}/api/encenar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plano) })).json();
+    if (!r.ok) throw Object.assign(new Error(r.erro), { doServidor: true });
+    console.log(`Encenando ${r.total} passos…`);
+    let e;
+    for (;;) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      e = await pegar('/api/encenacao');
+      if (e.estado !== 'encenando') break;
+    }
+    const seg = Math.round(((e.fim || Date.now()) - e.inicio) / 1000);
+    console.log(`${e.estado === 'pronto' ? 'Pronto' : 'Parou'} em ${seg}s · ${e.feitos}/${e.total} passos · ${e.erros.length} erro(s)`);
+    for (const x of e.erros) console.log(`  ERRO ${x}`);
+    if (Object.keys(e.ids || {}).length) console.log(`ids: ${Object.entries(e.ids).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    return;
+  }
+
+  if (primeiro === 'checar') {
+    const { video, problemas } = await pegar(`/api/checar${acao ? `?video=${encodeURIComponent(acao)}` : ''}`);
+    console.log(problemas.length ? `${problemas.length} problema(s) em "${video}":\n${problemas.map((p) => `  - ${p}`).join('\n')}` : `Nenhum problema encontrado em "${video}".`);
+    return;
+  }
+
+  if (primeiro === 'folha') {
+    // node agente.mjs folha [t1,t2,...]  → uma imagem com um quadro por cena (ou nos tempos dados)
+    const tempos = acao ? acao.split(',').map(Number).filter((n) => !Number.isNaN(n)) : null;
+    const r = await (await fetch(`${BASE}/api/folha`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tempos }) })).json();
+    if (!r.ok) throw Object.assign(new Error(r.erro), { doServidor: true });
+    console.log(`Folha de contato (${r.tempos.map((t) => `${t}s`).join(', ')}): ${r.arquivo}`);
     return;
   }
 

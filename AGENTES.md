@@ -48,7 +48,48 @@ Tempos em segundos. Um clipe não pode passar do fim do vídeo.
 **Formatos:** `16:9` (1920×1080, padrão), `9:16` (1080×1920, Reels/TikTok/Shorts), `1:1`
 (1080×1080), `4:5` (1080×1350). Se o vídeo tem kit, o formato padrão vem do kit.
 
-## Fluxo recomendado
+## Modo encenado (o jeito barato)
+
+Quem coordena manda o vídeo inteiro num plano só e o estúdio encena a equipe: entra cada
+agente, publica o plano, mostra os balões e faz as edições com pausas naturais, os agentes da
+mesma fase ao mesmo tempo.
+
+```
+node agente.mjs encenar plano.json     # espera terminar; mostra o resumo, os erros e os ids
+node agente.mjs checar [slug]          # conferência em texto do vídeo
+node agente.mjs folha [1.5,4,9]        # uma imagem com um quadro por cena (ou nos tempos dados)
+```
+
+```json
+{
+  "velocidade": 1,
+  "fases": [
+    { "Locutor": { "papel": "voz", "passos": [ ["adicionar", {"trilha":"audio", "...":"..."}] ] } },
+    { "Arte": { "papel": "fundos", "resumo": "fundos prontos", "passos": [
+        ["tarefa", "Fundo cena 1"],
+        "Gradiente escuro para o título",
+        ["adicionar", {"ref":"f1","trilha":"fundo","inicio":0,"duracao":5,"nome":"Fundo cena 1","props":{"cor":"#111"}}],
+        ["avisar", {"para":"Roteirista","mensagem":"fundo escuro: use texto claro"}]
+      ]},
+      "Roteirista": { "papel": "textos", "passos": [
+        ["tarefa", "Título"],
+        ["adicionar", {"ref":"t1","trilha":"texto","inicio":0.3,"duracao":4,"nome":"Título","props":{"texto":"Olá"}}],
+        ["alterar", {"id":"@t1","props":{"animacao":"pop"}}]
+      ]}
+    }
+  ]
+}
+```
+
+- Cada passo é `["acao", {json}]`, com as mesmas ações da tabela acima.
+- Texto solto vira `pensar`.
+- `["tarefa","..."]` monta o plano do agente. A tarefa anterior é marcada como feita quando a próxima começa.
+- `entrar`, `plano` e `sair` são automáticos (`resumo` vira a mensagem do `sair`).
+- `"ref"` num `adicionar` dá um apelido ao clipe; use `"@apelido"` em vez do id depois.
+- Cada fase espera a anterior.
+- Um passo com erro não para a encenação: ele aparece no resumo para você corrigir com um comando avulso.
+
+## Fluxo de um agente (modo equipe real)
 
 1. `entrar` → `plano` com 4 a 8 tarefas curtas.
 2. Para cada tarefa: `pensar` (intenção) → edições → `feito`.

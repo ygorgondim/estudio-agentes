@@ -24,6 +24,9 @@ Rode `node "<PASTA>/agente.mjs" videos`. Se der "não consegui falar com o estú
 - em qualquer outro caso: rode `node "<PASTA>/iniciar.mjs" --sem-navegador` **em segundo plano**
   (run_in_background) e repita `videos` até responder (instala as dependências na primeira vez).
 
+Para economizar: não leia arquivos do estúdio além deste, do AGENTES.md e do GUIA do kit; não
+exporte nem olhe quadros para revisar (use `checar` e, se preciso, uma `folha`).
+
 Mostre o editor ao usuário: no app Claude, abra http://localhost:5199 no navegador embutido;
 fora dele, `node "<PASTA>/iniciar.mjs"` abre o navegador padrão (se o servidor já está ligado,
 ele só abre a página).
@@ -54,7 +57,7 @@ Só pergunte algo se faltar uma informação essencial (ex.: o nome da marca). S
 
 ### 3. Escrever o roteiro
 
-Antes de chamar os agentes, escreva um roteiro com:
+Planeje (na sua cabeça ou direto no plano do passo 5; não precisa mostrar ao usuário):
 - cenas com início e fim (ex.: 3 cenas de 5s num vídeo de 15s);
 - paleta (3 a 5 cores em hex) e o clima;
 - todos os textos finais, na língua do usuário, curtos (cabem em `largura`, ver AGENTES.md);
@@ -65,92 +68,59 @@ Antes de chamar os agentes, escreva um roteiro com:
 - se há cena 3D: cenário, objetos (x, z em metros) e um plano de câmera por cena;
 - se há narração: as legendas saem com `legendar` (uma ação só; ver AGENTES.md).
 
-### 4. Criar o vídeo e abrir o trabalho
+### 4. Criar o vídeo
 
-Como **Diretor**, um comando por vez:
+Como **Diretor**:
 1. `node agente.mjs Diretor criar '{"titulo":"…","duracao":15,"formato":"9:16","kit":"<id>"}'`
    (vídeo novo; `formato` e `kit` são opcionais; ele abre sozinho na tela do usuário)
-2. `node agente.mjs Diretor entrar '{"papel":"direção"}'`
-3. `node agente.mjs Diretor plano '{"tarefas":["Roteiro","Equipe","Revisão","Entrega"]}'`
-4. `node agente.mjs Diretor pensar '{"mensagem":"<a ideia do vídeo em 1 frase>"}'`
+2. Se há narração: traga a voz com `midia` e rode você mesmo
+   `node agente.mjs Locutor legendar '{"texto":"<roteiro>","arquivo":"<voz>"}'`, depois `ver`
+   para pegar os tempos das legendas e **acertar as cenas pela voz** antes do plano.
 
-### 5. Chamar a equipe
+### 5. Encenar a equipe (padrão: barato)
 
-A equipe tem 8 papéis. Use sempre estes nomes (cada um tem cor fixa no editor) e chame só
-quem o vídeo precisa:
+**Não use subagentes.** Você planeja o vídeo inteiro e o estúdio *encena* a equipe: os
+cursores de Arte, Roteirista, Animador etc. entram, pensam e montam os clipes na tela, em
+paralelo, sem nenhuma IA a mais rodando. O usuário vê a equipe trabalhando; quem pensou foi você.
 
-| Agente | Área | Quando entra |
-|---|---|---|
-| **Checador** | nenhuma trilha: só recados ao Diretor | Fase 1, sozinho, se o vídeo afirma fatos (dicas, dados, saúde, segurança, preços) |
-| **Locutor** | `audio` (só a voz) e `legendas` | Fase 2, sozinho, se existe narração (arquivo trazido ou nos assets) |
-| **Arte** | `fundo`, `formas`, `cena3d` | Fase 3, em paralelo |
-| **Roteirista** | `texto`, `graficos` (e `legendas` quando não há Locutor) | Fase 3, em paralelo |
-| **Animador** | `personagens`, `objetos3d`, `camera`, `efeitos` (e `audio` se não há Sonoplasta nem Locutor) | Fase 3, em paralelo |
-| **Sonoplasta** | `audio` (efeitos e música; nunca a voz) | Fase 3, em paralelo, se há sons/música nos assets ou o usuário pediu som |
-| **Revisor** | todas, só correções | Fase 4, sozinho (ver passo 6) |
-| **Diretor** | você | do começo ao fim |
+1. Escreva o plano num arquivo JSON na sua pasta de rascunho (não em `videos/`), no formato
+   de **Modo encenado** do AGENTES.md: fases, e em cada fase os agentes com `papel` e `passos`.
+2. Distribua o trabalho pelos papéis (cada um com cor fixa no editor):
 
-**Fases** (cada uma espera a anterior):
+   | Agente | Trilhas |
+   |---|---|
+   | **Locutor** | `audio` (só a voz) e `legendas` (fase 1, se há narração) |
+   | **Arte** | `fundo`, `formas`, `cena3d` |
+   | **Roteirista** | `texto`, `graficos` (e `legendas` se não há Locutor) |
+   | **Animador** | `personagens`, `objetos3d`, `camera`, `efeitos` |
+   | **Sonoplasta** | `audio` (efeitos e música, nunca a voz), se há sons nos assets ou o usuário pediu |
+   | **Checador** | só `pensar`/`avisar` sobre fatos arriscados (vídeos com dicas, saúde, dados, preços) |
+   | **Revisor** | correções finais com `alterar` (opcional, última fase) |
 
-1. **Checador** (opcional): recebe o rascunho do roteiro e devolve o que está errado,
-   arriscado ou impreciso, com a correção sugerida. Ele não edita o vídeo. Ajuste o roteiro
-   antes da fase 3. Briefing: "confira cada afirmação; diga só o que precisa mudar e por quê;
-   use `entrar`, `pensar` e `avisar` (para Diretor) para quem assiste ver; não use `adicionar`
-   nem `alterar`; `sair` no fim".
-2. **Locutor** (se há narração): põe a voz na trilha `audio` (com `corteInicio` e `volume`
-   se preciso), roda `legendar` com o `arquivo` da voz (ou com `trechos` se você já tem os
-   tempos) e responde com os tempos de cada frase. **Use esses tempos para acertar as cenas do
-   roteiro** antes da fase 3: as cenas seguem a voz. Se não há narração, pule (o Roteirista faz
-   as legendas, se houver).
-3. **Equipe em paralelo** (várias chamadas da ferramenta Agent na mesma mensagem): Arte,
-   Roteirista, Animador e, se for o caso, Sonoplasta. No máximo 5 ao mesmo tempo.
-   O **Sonoplasta** usa só o que existe: sons e músicas da "Mídia disponível" e dos assets do kit
-   (traz com `midia`), põe efeitos nas trocas de cena e nos destaques, a música com `fadeIn`
-   e `fadeOut`, e baixa o `volume` da música onde há voz. Se não há nenhum som disponível e o
-   usuário não pediu, não chame o Sonoplasta.
-4. **Revisor** (passo 6).
+   Cada agente: 2 a 5 `tarefa`s, um `pensar` curto antes de cada grupo de edições, uns
+   `avisar` entre eles quando faz sentido. Use `ref`/`@ref` para alterar um clipe criado antes.
+3. `node agente.mjs encenar <plano.json>`: espera terminar e mostra só o resumo e os erros.
+   Se houver erro, corrija com comandos avulsos (`node agente.mjs Arte alterar '…'`); não
+   reencene tudo.
 
-Sem 3D, ignore as trilhas 3D. Se o vídeo tem kit, diga a cada agente para ler o GUIA.md do kit.
-Diga ao Locutor e ao Sonoplasta, no briefing: "não gere áudio; use só os arquivos listados"
-(a não ser que o usuário tenha pedido geração, e aí você já gerou e trouxe os arquivos).
+Áudio: use só o que existe ("Mídia disponível" do `ver` e os assets do kit, trazidos com
+`midia` antes do plano). Só gere voz, efeitos ou música com o ElevenLabs se o usuário pediu.
 
-Modelo de briefing (adapte e inclua o roteiro inteiro, com as posições):
+**Modo equipe real** (só se o usuário pedir "agentes de verdade", "subagentes" ou "equipe
+real"): cada papel vira um subagente (ferramenta Agent) que usa `agente.mjs` comando a
+comando. Custa muito mais tokens. Briefing: o roteiro inteiro com posições, a área de cada um,
+"um comando por chamada do Bash, 10 a 18 comandos, `entrar`, `plano`, `pensar`, `feito`, `sair`".
 
-> Você é o agente "<Nome>" de um estúdio de vídeo ao vivo. Uma pessoa está ASSISTINDO seu
-> cursor trabalhar em tempo real, então trabalhe em passos visíveis.
->
-> Comandos: `node "<PASTA>/agente.mjs" <Nome> <acao> '<json>'`. Primeiro leia
-> `<PASTA>/AGENTES.md` (guia completo). NÃO edite arquivos; só use `agente.mjs`. O estúdio já
-> está ligado e o vídeo "<título>" já está ativo.
-> <Se tem kit:> O vídeo usa o kit "<id>": leia também `<caminho do GUIA.md>`. As props que você
-> não passar vêm do kit (fontes, cores), então passe só o que muda.
->
-> RITMO: um único comando `node .../agente.mjs ...` por chamada do Bash. Nunca encadeie com
-> `&&` ou `;` e nunca faça chamadas em paralelo. Use `pensar` (1 frase curta) antes de cada
-> grupo de edições. Entre 10 e 18 comandos no total.
->
-> SUA ÁREA: só as trilhas <…>. Os outros agentes (<nomes e áreas>) trabalham ao mesmo tempo.
-> Não mexa nos clipes deles.
->
-> ROTEIRO: <cenas, tempos, cores, textos, posições, o que é seu em cada cena>
->
-> PASSOS: `entrar` (papel "<…>") → `plano` (4 a 6 tarefas) → para cada tarefa: `pensar`,
-> edições, `feito` → `ver <Nome>` para conferir o trabalho dos outros e ler recados → se algo
-> seu atrapalhar alguém, ajuste e use `avisar` → `sair` com um resumo de 1 frase.
-> No fim, responda em 2 linhas o que você fez.
+### 6. Conferir (barato primeiro)
 
-Depois que a fase 3 terminar, marque `feito` 1 e 2 do Diretor.
+1. `node agente.mjs checar`: conferência em texto (sobreposições, textos que não cabem, área
+   segura do vertical, legendas encavaladas, buracos sem fundo, mídia que falta). Corrija o que
+   aparecer com `alterar` e rode de novo.
+2. Só se precisar ver: `node agente.mjs folha` gera **uma** imagem com um quadro por cena
+   (ou `folha 1.5,4,9` para tempos escolhidos). Leia essa imagem uma vez.
+3. **Nunca exporte para revisar** nem olhe quadros um a um: a prévia é igual à exportação.
 
-### 6. Revisar
-
-Opcional, mas recomendado para vídeos novos: um subagente **Revisor** (sozinho) que roda
-`ver Revisor`, usa `olhar` nos pontos críticos, corrige sobreposições, textos longos demais,
-horários desencontrados e erros de digitação com `alterar`, avisa quem for afetado e sai.
-Mudanças pequenas o Diretor faz direto.
-
-Por fim, como Diretor: `feito` 3, `pensar` com o resumo, `feito` 4 e `sair`.
-
-### 7. Exportar (se o usuário pediu, ou ofereça)
+### 7. Exportar (só se o usuário pediu, ou ofereça)
 
 `node "<PASTA>/agente.mjs" exportar` gera o MP4 do vídeo ativo e mostra onde salvou
 (`videos/<slug>/exportacoes/`). A primeira exportação num computador baixa o renderizador

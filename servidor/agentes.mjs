@@ -99,6 +99,7 @@ const estado = { ativo: null, aberto: null, ...lerJson(ARQ_ESTADO, {}) }; // ati
 estado.aberto = null;
 const salvarEstado = () => fs.writeFileSync(ARQ_ESTADO, JSON.stringify({ ativo: estado.ativo }, null, 2));
 const clientes = new Set();
+let janelas = 0; // janelas de app do estúdio abertas agora (node agente.mjs janela)
 const cache = new Map(); // slug -> vídeo carregado
 let exportacao = { estado: 'parado' };
 let gerandoFolha = false;
@@ -648,13 +649,18 @@ export function servidorDeAgentes() {
             res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
             res.write(': conectado\n\n');
             clientes.add(res);
+            const daJanela = url.searchParams.has('janela');
+            if (daJanela) janelas += 1;
             const ping = setInterval(() => res.write(': ping\n\n'), 15000);
             req.on('close', () => {
               clearInterval(ping);
               clientes.delete(res);
+              if (daJanela) janelas -= 1;
             });
             return;
           }
+
+          if (req.method === 'GET' && rota === '/api/janela') return json(res, 200, { ok: true, abertas: janelas });
 
           if (req.method === 'GET' && rota === '/api/kits') {
             return json(res, 200, { ok: true, kits: listaKits(), pasta: PASTA_KITS, formatos: FORMATOS });

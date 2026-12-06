@@ -1,0 +1,9 @@
+{
+  "name": "Estúdio de Agentes",
+  "short_name": "Estúdio",
+  "start_url": "/?janela=1",
+  "display": "standalone",
+  "background_color": "#0b0b10",
+  "theme_color": "#0b0b10",
+  "icons": [{ "src": "/favicon.png", "sizes": "256x256", "type": "image/png" }]
+}

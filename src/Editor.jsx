@@ -702,7 +702,7 @@ export default function Editor({ video, voltar, ativo }) {
         return;
       }
       if (!vivo) return;
-      es = new EventSource('/api/eventos');
+      es = new EventSource(`/api/eventos${/[?&]janela=1/.test(location.search) || matchMedia('(display-mode: standalone)').matches ? '?janela=1' : ''}`);
       es.onopen = () => setConectado(true);
       es.onerror = () => setConectado(false);
       es.onmessage = (m) => receber(JSON.parse(m.data));

@@ -27,9 +27,10 @@ Rode `node "<PASTA>/agente.mjs" videos`. Se der "não consegui falar com o estú
 Para economizar: não leia arquivos do estúdio além deste, do AGENTES.md e do GUIA do kit; não
 exporte nem olhe quadros para revisar (use `checar` e, se preciso, uma `folha`).
 
-Mostre o editor ao usuário: no app Claude, abra http://localhost:5199 no navegador embutido;
-fora dele, `node "<PASTA>/iniciar.mjs"` abre o navegador padrão (se o servidor já está ligado,
-ele só abre a página).
+Mostre o editor ao usuário **logo no começo**: `node "<PASTA>/agente.mjs" janela` abre o estúdio
+numa janela de app (Edge/Chrome, sem abas, como um PWA) na metade direita da tela; se ela já
+está aberta, não abre outra. Só se esse comando falhar: no app Claude, abra http://localhost:5199
+no navegador embutido; fora dele, `node "<PASTA>/iniciar.mjs"`.
 
 ### 2. Entender o pedido
 

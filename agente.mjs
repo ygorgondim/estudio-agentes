@@ -127,6 +127,16 @@ async function main() {
     return;
   }
 
+  if (primeiro === 'janela') {
+    // node agente.mjs janela [--de-novo]  → abre o estúdio numa janela de app ao lado (se ainda não houver uma)
+    const { abertas } = await pegar('/api/janela');
+    if (abertas && !process.argv.includes('--de-novo')) return console.log('A janela do estúdio já está aberta.');
+    const { abrirJanela } = await import('./janela.mjs');
+    const r = abrirJanela(BASE);
+    console.log(r.ok ? `Abri o estúdio numa janela ao lado (${r.navegador}).` : `Não abri a janela: ${r.erro}. Abra ${BASE} no navegador.`);
+    return;
+  }
+
   if (primeiro === 'checar') {
     const { video, problemas } = await pegar(`/api/checar${acao ? `?video=${encodeURIComponent(acao)}` : ''}`);
     console.log(problemas.length ? `${problemas.length} problema(s) em "${video}":\n${problemas.map((p) => `  - ${p}`).join('\n')}` : `Nenhum problema encontrado em "${video}".`);

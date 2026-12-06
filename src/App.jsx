@@ -37,7 +37,7 @@ export default function App() {
 
   useEffect(() => {
     carregar();
-    const es = new EventSource('/api/eventos');
+    const es = new EventSource(`/api/eventos${/[?&]janela=1/.test(location.search) || matchMedia('(display-mode: standalone)').matches ? '?janela=1' : ''}`);
     es.onopen = () => {
       setConectado(true);
       carregar();

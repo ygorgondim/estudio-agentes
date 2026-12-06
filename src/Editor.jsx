@@ -99,6 +99,7 @@ export default function Editor({ video, voltar, ativo }) {
   const [recadosVis, setRecadosVis] = useState({});
   const [linhasRecado, setLinhasRecado] = useState([]);
   const [pranchetas, setPranchetas] = useState({});
+  const [menuAgentes, setMenuAgentes] = useState(false);
   const svgDesenho = useRef({}); // agente → SVG mais recente que chegou antes da prancheta abrir // agente → o que está desenhando (objeto/cenário do kit)
   const [conectado, setConectado] = useState(false);
   const [seguir, setSeguir] = useState(() => lerPref('seguir', true));
@@ -115,7 +116,7 @@ export default function Editor({ video, voltar, ativo }) {
   useEffect(() => salvarPref('abaEsq', abaEsq), [abaEsq]);
   useEffect(() => salvarPref('codigo', mostrarCodigo), [mostrarCodigo]);
   const fecharCodigo = useCallback(() => setMostrarCodigo(false), []);
-  const [replay, setReplay] = useState({ ativo: false, vel: 4, pos: 0, total: 0 });
+  const [replay, setReplay] = useState({ ativo: false, vel: 1, pos: 0, total: 0 });
   const [vistos, setVistos] = useState(null); // agentes já vistos no replay
   const [exportacao, setExportacao] = useState({ estado: 'parado' });
   const [painelExport, setPainelExport] = useState(false);
@@ -988,6 +989,7 @@ export default function Editor({ video, voltar, ativo }) {
   const segAtual = frame / projeto.fps;
   const listaAgentes = Object.values(agentes).filter((a) => !a.humano && (!vistos || vistos.includes(a.nome)));
   const ativos = Object.values(agentes).filter((a) => !a.humano && a.status !== 'concluido');
+  const equipe = Object.values(agentes).filter((a) => !a.humano);
   const idInspetor = selecionado || foco?.id;
   const clipeInspetor = idInspetor && projeto.clipes.find((c) => c.id === idInspetor);
   const exportando = ['preparando', 'empacotando', 'renderizando'].includes(exportacao.estado);
@@ -1008,23 +1010,21 @@ export default function Editor({ video, voltar, ativo }) {
         <button className="botao voltar" onClick={voltar} title="Todos os vídeos">
           <Ic n="voltar" /> Vídeos
         </button>
-        <div className="marca">
-          <Ic n="claquete" tam={17} className="logo" /> estúdio<span className="ponto">·</span>agentes
-        </div>
-        <div className="titulo-projeto">
-          <input
-            className="titulo-input"
-            value={tituloEd ?? projeto.titulo}
-            onChange={(e) => setTituloEd(e.target.value)}
-            onBlur={() => {
-              if (tituloEd !== null && tituloEd !== projeto.titulo) salvarMeta({ titulo: tituloEd });
-              setTituloEd(null);
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-            spellCheck={false}
-          />
-          <span>
-            {projeto.clipes.length} clipes ·{' '}
+        <input
+          className="titulo-input"
+          value={tituloEd ?? projeto.titulo}
+          title={`${projeto.titulo} · ${projeto.clipes.length} clipes`}
+          onChange={(e) => setTituloEd(e.target.value)}
+          onBlur={() => {
+            if (tituloEd !== null && tituloEd !== projeto.titulo) salvarMeta({ titulo: tituloEd });
+            setTituloEd(null);
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+          spellCheck={false}
+        />
+        {/* duração, formato e kit num grupo só */}
+        <div className="grupo-meta">
+          <label title="Duração do vídeo (segundos)">
             <input
               className="dur-input"
               type="number"
@@ -1035,51 +1035,89 @@ export default function Editor({ video, voltar, ativo }) {
               onBlur={(e) => Number(e.target.value) !== D && salvarMeta({ duracao: Number(e.target.value) })}
               onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
             />
-            s ·{' '}
-            <select className="sel-topo" value={projeto.formato || '16:9'} title={`${projeto.largura}×${projeto.altura}`} onChange={(e) => salvarMeta({ formato: e.target.value })}>
-              {Object.entries(FORMATOS).map(([id, f]) => (
-                <option key={id} value={id}>
-                  {id} · {f}
+            s
+          </label>
+          <select value={projeto.formato || '16:9'} title={`Formato · ${projeto.largura}×${projeto.altura}`} onChange={(e) => salvarMeta({ formato: e.target.value })}>
+            {Object.entries(FORMATOS).map(([id, nome]) => (
+              <option key={id} value={id}>
+                {id} {nome}
+              </option>
+            ))}
+          </select>
+          {(kits.length > 0 || projeto.kit) && (
+            <select value={projeto.kit || ''} title="Kit da série (estilos, cenários e objetos prontos)" onChange={(e) => salvarMeta({ kit: e.target.value || null })}>
+              <option value="">sem kit</option>
+              {kits.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.nome}
                 </option>
               ))}
             </select>
-            {(kits.length > 0 || projeto.kit) && (
-              <select className="sel-topo" value={projeto.kit || ''} title="Kit da série (estilos, cenários e objetos prontos)" onChange={(e) => salvarMeta({ kit: e.target.value || null })}>
-                <option value="">sem kit</option>
-                {kits.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    kit: {k.nome}
-                  </option>
-                ))}
-              </select>
-            )}
-          </span>
+          )}
         </div>
         <div className="topo-dir">
-          <div className="pilha-agentes">
-            {ativos.map((a) => (
-              <span key={a.nome} className="bolinha" style={{ background: a.cor }} title={a.nome}>
-                {a.nome[0]}
-              </span>
-            ))}
-            <span className="n-agentes">
-              {ativos.length} agente{ativos.length === 1 ? '' : 's'} ativo{ativos.length === 1 ? '' : 's'}
-            </span>
-          </div>
-          {ativo === video ? (
-            <span className="selo-ativo" title="Os comandos dos agentes vão para este vídeo"><Ic n="robo" /> agentes aqui</span>
-          ) : (
-            <button className="botao" onClick={trazerAgentes} title="Faz os próximos comandos dos agentes editarem este vídeo">
-              <Ic n="robo" /> Trazer agentes
+          <div className="menu-agentes">
+            <button
+              className={`botao botao-agentes ${ativo === video ? 'aqui' : 'longe'}`}
+              onClick={() => setMenuAgentes((m) => !m)}
+              title={ativo === video ? 'Os comandos dos agentes vão para este vídeo' : 'Os agentes estão trabalhando em outro vídeo'}
+            >
+              {equipe.length ? (
+                <span className="pilha-agentes">
+                  {equipe.map((a) => (
+                    <span key={a.nome} className={`bolinha ${a.status === 'concluido' ? 'cinza' : ''}`} style={a.status === 'concluido' ? undefined : { background: a.cor }}>
+                      {a.nome[0]}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <Ic n="robo" />
+              )}
+              <i className="ponto-aqui" />
             </button>
-          )}
+            {menuAgentes && (
+              <>
+                <div className="menu-fundo" onPointerDown={() => setMenuAgentes(false)} />
+                <div className="menu-pop">
+                  <div className="menu-titulo">Agentes neste vídeo</div>
+                  {equipe.length === 0 && <div className="menu-vazio">Nenhum agente entrou ainda.</div>}
+                  {equipe.map((a) => {
+                    const on = a.status !== 'concluido';
+                    return (
+                      <div key={a.nome} className={`menu-agente ${on ? '' : 'off'}`}>
+                        <span className={`bolinha ${on ? '' : 'cinza'}`} style={on ? { background: a.cor } : undefined}>
+                          {a.nome[0]}
+                        </span>
+                        <span className="menu-nome">
+                          {a.nome}
+                          {a.papel && <small>{a.papel}</small>}
+                        </span>
+                        <span className="menu-estado">{on ? 'ativo' : 'terminou'}</span>
+                      </div>
+                    );
+                  })}
+                  <div className="menu-rodape">
+                    {ativo === video ? (
+                      <span className="selo-ativo">
+                        <Ic n="robo" /> Os comandos dos agentes vêm para cá
+                      </span>
+                    ) : (
+                      <button className="botao primario" onClick={() => (trazerAgentes(), setMenuAgentes(false))} title="Faz os próximos comandos dos agentes editarem este vídeo">
+                        <Ic n="robo" /> Trazer agentes para cá
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
           <div className="grupo-replay">
             {!replay.ativo ? (
               <>
                 <button className="botao" onClick={() => iniciarReplay(replay.vel)} title="Reassistir toda a edição desde o início do projeto">
                   <Ic n="replay" /> Replay
                 </button>
-                <select value={replay.vel} onChange={(e) => setReplay((r) => ({ ...r, vel: Number(e.target.value) }))}>
+                <select value={replay.vel} title="Velocidade do replay" onChange={(e) => setReplay((r) => ({ ...r, vel: Number(e.target.value) }))}>
                   {[1, 2, 4, 8].map((v) => (
                     <option key={v} value={v}>
                       {v}×
@@ -1093,10 +1131,12 @@ export default function Editor({ video, voltar, ativo }) {
               </button>
             )}
           </div>
-          <label className="alternar">
-            <input type="checkbox" checked={seguir} onChange={(e) => setSeguir(e.target.checked)} /> Seguir agentes
-          </label>
-          <span className={`ao-vivo ${conectado ? 'on' : ''}`}><i className="ponto-vivo" /> {conectado ? 'ao vivo' : 'desconectado'}</span>
+          <button className={`botao alternar-botao ${seguir ? 'ligado' : ''}`} onClick={() => setSeguir((x) => !x)} title="Seguir agentes: a agulha da timeline vai até onde cada agente está mexendo">
+            <Ic n="ver" /> Seguir
+          </button>
+          <span className={`ao-vivo ${conectado ? 'on' : ''}`} title={conectado ? 'Ao vivo: conectado ao estúdio' : 'Desconectado do estúdio'}>
+            <i className="ponto-vivo" />
+          </span>
           <button className="botao primario" onClick={exportar}>
             {exportando ? `Exportando ${Math.round((exportacao.progresso || 0) * 100)}%` : <><Ic n="baixar" /> Exportar</>}
           </button>

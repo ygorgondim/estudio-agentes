@@ -107,7 +107,7 @@ export async function gerarEtapas({ id, kit, midiaBase, cenario }, maxEtapas = 2
   } catch {}
   if (!rendEtapas) {
     rendEtapas = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    rendEtapas.setSize(TAM_ETAPA, TAM_ETAPA);
+    rendEtapas.setSize(TAM_ETAPA * 2, TAM_ETAPA); // mesma proporção do papel da prancheta (2:1)
     rendEtapas.outputColorSpace = THREE.SRGBColorSpace;
   }
   const cena = new THREE.Scene();
@@ -121,9 +121,23 @@ export async function gerarEtapas({ id, kit, midiaBase, cenario }, maxEtapas = 2
   if (caixa.isEmpty()) return null;
   const centro = caixa.getCenter(new THREE.Vector3());
   const raio = caixa.getBoundingSphere(new THREE.Sphere()).radius || 1;
-  const cam = new THREE.PerspectiveCamera(30, 1, raio / 100, raio * 100);
-  const dist = (raio / Math.sin(THREE.MathUtils.degToRad(15))) * 1.05;
-  cam.position.copy(centro).add(new THREE.Vector3(0.55, 0.4, 1).normalize().multiplyScalar(dist));
+  // enquadra o desenho inteiro, centralizado, sem cortar (papel 2:1)
+  const ASP = 2;
+  const cam = new THREE.PerspectiveCamera(30, ASP, raio / 100, raio * 100);
+  const tg = Math.tan(THREE.MathUtils.degToRad(15));
+  const tam = caixa.getSize(new THREE.Vector3());
+  if (tam.z < 0.05 * Math.max(tam.x, tam.y)) {
+    // desenho chapado (cena 2D): de frente, cabendo na altura e na largura
+    const dist = Math.max(tam.y / 2 / tg, tam.x / 2 / (tg * ASP)) * 1.08 + tam.z / 2;
+    cam.position.set(centro.x, centro.y, centro.z + dist);
+  } else {
+    // 3D: vista 3/4; a esfera que envolve o objeto cabe na altura (a menor dimensão do papel)
+    const dist = (raio / Math.sin(THREE.MathUtils.degToRad(15))) * 1.05;
+    cam.position.copy(centro).add(new THREE.Vector3(0.55, 0.4, 1).normalize().multiplyScalar(dist));
+  }
+  cam.near = raio / 100;
+  cam.far = raio * 100;
+  cam.updateProjectionMatrix();
   cam.lookAt(centro);
   rendEtapas.setClearColor(0x000000, 0);
 

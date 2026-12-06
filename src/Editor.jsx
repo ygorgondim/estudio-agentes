@@ -395,11 +395,8 @@ export default function Editor({ video, voltar, ativo }) {
         const y = tela ? tela.top + 16 + n * 24 : 120;
         setPranchetas((p) => ({ ...p, [agente]: { nome: ev.nome, tipo: ev.desenho, id: ev.id, kit: ev.kit, partes: ev.partes || [], inicio: Date.now(), pronto: 0, versao: 0, x, y } }));
         await esperar(60);
-        // rabisca sobre a prancheta
-        const cx = x + 150;
-        const cy = y + 110;
-        await mover(agente, { x: cx - 50, y: cy - 30 }, vel);
-        for (const [dx, dy] of [[40, -10], [-20, 30], [50, 25], [-40, 10]]) await mover(agente, { x: cx + dx, y: cy + dy }, vel * 0.6);
+        // o cursor fica na barra de cima da prancheta, sem cobrir o desenho
+        await mover(agente, { x: x + 250, y: y + 14 }, vel);
         break;
       }
       case 'plano': {

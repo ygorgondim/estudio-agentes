@@ -547,3 +547,11 @@ button .ic-svg, .botao .ic-svg, .mini-botao .ic-svg { vertical-align: middle; }
 .ao-vivo { display: inline-flex; padding: 6px; cursor: default; }
 .ao-vivo .ponto-vivo { width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; display: block; margin: 0; }
 .ao-vivo.on .ponto-vivo { background: #06d6a0; }
+
+.menu-props { left: 0; right: auto; width: 260px; }
+.campo-prop { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px; font-size: 12px; color: var(--suave); }
+.campo-prop select, .campo-dur { background: var(--painel2); border: 1px solid var(--linha); border-radius: 6px; color: var(--texto); font: inherit; font-size: 12px; height: 28px; padding: 0 6px; width: 160px; }
+.campo-prop select option { background: #15151d; }
+.campo-dur { display: flex; align-items: center; gap: 4px; color: var(--suave); }
+.campo-dur input { width: 100%; background: transparent; border: 0; color: var(--texto); font: inherit; outline: none; }
+.menu-info { border-top: 1px solid var(--linha); margin-top: 6px; padding: 8px 6px 2px; font-size: 11px; color: var(--suave); }

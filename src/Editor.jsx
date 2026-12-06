@@ -100,6 +100,7 @@ export default function Editor({ video, voltar, ativo }) {
   const [linhasRecado, setLinhasRecado] = useState([]);
   const [pranchetas, setPranchetas] = useState({});
   const [menuAgentes, setMenuAgentes] = useState(false);
+  const [menuProps, setMenuProps] = useState(false);
   const svgDesenho = useRef({}); // agente → SVG mais recente que chegou antes da prancheta abrir // agente → o que está desenhando (objeto/cenário do kit)
   const [conectado, setConectado] = useState(false);
   const [seguir, setSeguir] = useState(() => lerPref('seguir', true));
@@ -1022,37 +1023,59 @@ export default function Editor({ video, voltar, ativo }) {
           onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
           spellCheck={false}
         />
-        {/* duração, formato e kit num grupo só */}
-        <div className="grupo-meta">
-          <label title="Duração do vídeo (segundos)">
-            <input
-              className="dur-input"
-              type="number"
-              min={1}
-              step={1}
-              defaultValue={D}
-              key={D}
-              onBlur={(e) => Number(e.target.value) !== D && salvarMeta({ duracao: Number(e.target.value) })}
-              onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-            />
-            s
-          </label>
-          <select value={projeto.formato || '16:9'} title={`Formato · ${projeto.largura}×${projeto.altura}`} onChange={(e) => salvarMeta({ formato: e.target.value })}>
-            {Object.entries(FORMATOS).map(([id, nome]) => (
-              <option key={id} value={id}>
-                {id} {nome}
-              </option>
-            ))}
-          </select>
-          {(kits.length > 0 || projeto.kit) && (
-            <select value={projeto.kit || ''} title="Kit da série (estilos, cenários e objetos prontos)" onChange={(e) => salvarMeta({ kit: e.target.value || null })}>
-              <option value="">sem kit</option>
-              {kits.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.nome}
-                </option>
-              ))}
-            </select>
+        {/* duração, formato e kit ficam dentro do botão Propriedades */}
+        <div className="menu-agentes">
+          <button className="botao" onClick={() => setMenuProps((m) => !m)} title={`${D}s · ${projeto.formato || '16:9'} · ${projeto.largura}×${projeto.altura}${projeto.kit ? ` · kit ${kits.find((k) => k.id === projeto.kit)?.nome || projeto.kit}` : ''}`}>
+            <Ic n="ajustes" /> Propriedades
+          </button>
+          {menuProps && (
+            <>
+              <div className="menu-fundo" onPointerDown={() => setMenuProps(false)} />
+              <div className="menu-pop menu-props">
+                <div className="menu-titulo">Propriedades do vídeo</div>
+                <label className="campo-prop">
+                  <span>Duração</span>
+                  <span className="campo-dur">
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      defaultValue={D}
+                      key={D}
+                      onBlur={(e) => Number(e.target.value) !== D && salvarMeta({ duracao: Number(e.target.value) })}
+                      onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+                    />
+                    s
+                  </span>
+                </label>
+                <label className="campo-prop">
+                  <span>Formato</span>
+                  <select value={projeto.formato || '16:9'} onChange={(e) => salvarMeta({ formato: e.target.value })}>
+                    {Object.entries(FORMATOS).map(([id, nome]) => (
+                      <option key={id} value={id}>
+                        {id} · {nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {(kits.length > 0 || projeto.kit) && (
+                  <label className="campo-prop">
+                    <span>Kit</span>
+                    <select value={projeto.kit || ''} onChange={(e) => salvarMeta({ kit: e.target.value || null })}>
+                      <option value="">sem kit</option>
+                      {kits.map((k) => (
+                        <option key={k.id} value={k.id}>
+                          {k.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <div className="menu-info">
+                  {projeto.largura}×{projeto.altura} · {projeto.fps} fps · {projeto.clipes.length} clipes
+                </div>
+              </div>
+            </>
           )}
         </div>
         <div className="topo-dir">

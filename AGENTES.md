@@ -35,6 +35,7 @@ que você não passar.
 | `pensar` | `{"mensagem":"..."}` | balão de pensamento no seu cursor (curto, 1 frase) |
 | `avisar` | `{"para":"Nome","mensagem":"..."}` | manda um recado para outro agente (ele vê no `ver`) |
 | `desenhar` | `{"nome":"Robô","id":"robo","tipo":"personagem","partes":["corpo","cabeça"]}` | só visual: abre uma prancheta no editor com o desenho **real** do objeto/personagem/cenário do kit (`tipo`: `objeto`, `personagem` ou `cenario`; `id` é a chave em `objetos`/`cenarios` do kit.js). Antes de existir mostra um rascunho; a cada vez que o `kit.js` é salvo, ela remonta o objeto peça por peça com as peças novas. Termine com `{"pronto":true}` |
+| `desenhar` (SVG) | `{"nome":"Logo","tipo":"svg","caminho":"C:/…/logo.svg","partes":["forma","olhos"]}` | igual, para uma imagem SVG que você está escrevendo: o estúdio vigia o arquivo em `caminho` e, a cada salvamento, desenha na prancheta só os traços novos. Depois traga o SVG pronto com `midia` |
 | `olhar` | `{"id":"tx3"}` ou `{"tempo":4.5}` | leva o cursor até um clipe ou momento, sem mudar nada |
 | `adicionar` | `{"trilha","inicio","duracao","nome","props"}` | cria um clipe; devolve o `id` |
 | `alterar` | `{"id", "inicio"?, "duracao"?, "nome"?, "props"?}` | muda um clipe (props são mescladas; `null` apaga uma prop) |

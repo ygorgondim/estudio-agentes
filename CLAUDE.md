@@ -44,6 +44,10 @@ no navegador embutido; fora dele, `node "<PASTA>/iniciar.mjs"`.
   `NA TELA`. Torne-o ativo: `node agente.mjs Diretor abrir '{"video":"<slug>"}'`. Rode
   `ver Diretor` para ver os clipes antes de planejar. Mudanças pequenas (trocar um texto, uma cor)
   você faz sozinho como Diretor, sem montar equipe.
+- **Imagens SVG que você mesmo desenha** (logo, ícone, ilustração): antes de escrever, rode
+  `node agente.mjs Arte desenhar '{"nome":"Logo","tipo":"svg","caminho":"<caminho completo do .svg>","partes":[...]}'`,
+  escreva o arquivo **em 2 a 4 etapas** (formas grandes primeiro, detalhes depois; cada etapa
+  salva o arquivo inteiro), termine com `desenhar '{"pronto":true}'` e traga com `midia`.
 - **Arquivos do usuário** (música, narração, logo, fotos): traga com
   `node agente.mjs Diretor midia '{"caminho":"<caminho completo>"}'` **antes** de chamar a equipe,
   e passe os nomes devolvidos aos agentes.

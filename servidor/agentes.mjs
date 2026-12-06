@@ -99,7 +99,32 @@ const estado = { ativo: null, aberto: null, ...lerJson(ARQ_ESTADO, {}) }; // ati
 estado.aberto = null;
 const salvarEstado = () => fs.writeFileSync(ARQ_ESTADO, JSON.stringify({ ativo: estado.ativo }, null, 2));
 const clientes = new Set();
-let janelas = 0; // janelas de app do estúdio abertas agora (node agente.mjs janela)
+let janelas = 0;
+// SVGs sendo desenhados: a cada salvamento o conteúdo vai para a prancheta (sem histórico)
+const vigiasSvg = new Map(); // agente -> {arq, parar}
+function pararVigiaSvg(agente) {
+  vigiasSvg.get(agente)?.parar();
+  vigiasSvg.delete(agente);
+}
+function vigiarSvg(video, agente, arq) {
+  let ultimo = '';
+  const mandar = () => {
+    let svg = '';
+    try {
+      svg = fs.readFileSync(arq, 'utf8');
+    } catch {
+      return;
+    }
+    if (!svg || svg === ultimo || svg.length > 2_000_000) return;
+    ultimo = svg;
+    enviar({ tipo: 'desenho', video, agente, svg });
+  };
+  mandar();
+  const ouvir = () => mandar();
+  fs.watchFile(arq, { interval: 300 }, ouvir);
+  const limite = setTimeout(() => pararVigiaSvg(agente), 15 * 60 * 1000);
+  vigiasSvg.set(agente, { arq, parar: () => (fs.unwatchFile(arq, ouvir), clearTimeout(limite)) });
+} // janelas de app do estúdio abertas agora (node agente.mjs janela)
 const cache = new Map(); // slug -> vídeo carregado
 let exportacao = { estado: 'parado' };
 let gerandoFolha = false;
@@ -396,9 +421,15 @@ async function executar(corpo) {
       // só visual: mostra a prancheta enquanto o agente escreve um objeto/cenário no kit.js
       const nome = String(corpo.nome || corpo.id || '').slice(0, 60);
       if (!nome && !corpo.pronto) throw new Error('falta "nome" (o que está sendo desenhado)');
-      const tipo = ['objeto', 'cenario', 'personagem'].includes(corpo.tipo) ? corpo.tipo : 'objeto';
+      const tipo = ['objeto', 'cenario', 'personagem', 'svg'].includes(corpo.tipo) ? corpo.tipo : corpo.caminho ? 'svg' : 'objeto';
       const partes = Array.isArray(corpo.partes) ? corpo.partes.slice(0, 8).map((p) => String(p).slice(0, 40)) : [];
+      pararVigiaSvg(agente);
       transmitir(v, { acao, agente, nome, desenho: tipo, id: corpo.id ? String(corpo.id) : undefined, partes, pronto: !!corpo.pronto, kit: corpo.kit || projeto.kit });
+      if (tipo === 'svg' && corpo.caminho && !corpo.pronto) {
+        const arq = path.resolve(String(corpo.caminho));
+        if (!/.svg$/i.test(arq)) throw new Error('"caminho" precisa ser um arquivo .svg');
+        vigiarSvg(v.slug, agente, arq);
+      }
       return { ok: true };
     }
 

@@ -34,7 +34,7 @@ function descrever(ev) {
     case 'pensar':
       return ev.mensagem;
     case 'desenhar':
-      return ev.pronto ? `terminou o desenho${ev.nome ? ` de ${ev.nome}` : ''}` : `começou a desenhar ${ev.desenho === 'cenario' ? 'o cenário' : ev.desenho === 'personagem' ? 'o personagem' : 'o objeto'} ${ev.nome}`;
+      return ev.pronto ? `terminou o desenho${ev.nome ? ` de ${ev.nome}` : ''}` : `começou a desenhar ${ev.desenho === 'cenario' ? 'o cenário' : ev.desenho === 'personagem' ? 'o personagem' : ev.desenho === 'svg' ? 'a imagem' : 'o objeto'} ${ev.nome}`;
     case 'plano':
       return `montou um plano com ${ev.plano?.length} tarefas`;
     case 'feito':
@@ -98,7 +98,8 @@ export default function Editor({ video, voltar, ativo }) {
   const [planos, setPlanos] = useState({});
   const [recadosVis, setRecadosVis] = useState({});
   const [linhasRecado, setLinhasRecado] = useState([]);
-  const [pranchetas, setPranchetas] = useState({}); // agente → o que está desenhando (objeto/cenário do kit)
+  const [pranchetas, setPranchetas] = useState({});
+  const svgDesenho = useRef({}); // agente → SVG mais recente que chegou antes da prancheta abrir // agente → o que está desenhando (objeto/cenário do kit)
   const [conectado, setConectado] = useState(false);
   const [seguir, setSeguir] = useState(() => lerPref('seguir', true));
   const seguirRef = useRef(seguir);
@@ -394,7 +395,7 @@ export default function Editor({ video, voltar, ativo }) {
         // prancheta grande, centralizada na tela (os outros agentes esperam durante o desenho)
         const x = Math.max(12, window.innerWidth / 2 - 260) + n * 24;
         const y = Math.max(12, (tela ? tela.top : 60) + 4) + n * 24;
-        setPranchetas((p) => ({ ...p, [agente]: { nome: ev.nome, tipo: ev.desenho, id: ev.id, kit: ev.kit, partes: ev.partes || [], inicio: Date.now(), pronto: 0, versao: 0, x, y } }));
+        setPranchetas((p) => ({ ...p, [agente]: { nome: ev.nome, tipo: ev.desenho, id: ev.id, kit: ev.kit, partes: ev.partes || [], inicio: Date.now(), pronto: 0, versao: 0, svg: svgDesenho.current[agente], x, y } }));
         await esperar(60);
         // o cursor fica na barra de cima da prancheta, sem cobrir o desenho
         await mover(agente, { x: x + 450, y: y + 14 }, vel);
@@ -603,6 +604,13 @@ export default function Editor({ video, voltar, ativo }) {
       if (ev.video === video) setExportacao(ev);
       return;
     }
+    if (ev.tipo === 'desenho') {
+      if (ev.video !== video) return;
+      const novo = !svgDesenho.current[ev.agente];
+      svgDesenho.current[ev.agente] = ev.svg;
+      setPranchetas((p) => (p[ev.agente] ? { ...p, [ev.agente]: { ...p[ev.agente], svg: ev.svg, versao: (p[ev.agente].versao || 0) + (novo && !p[ev.agente].svg ? 0 : 1) } } : p));
+      return;
+    }
     if (ev.tipo === 'kits') {
       // o kit salvo foi recarregado: as pranchetas redesenham o objeto com as peças novas
       setPranchetas((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { ...v, versao: (v.versao || 0) + 1 }])));
@@ -613,6 +621,7 @@ export default function Editor({ video, voltar, ativo }) {
       return;
     }
     if (ev.tipo || ev.video !== video) return; // outros vídeos / avisos da biblioteca
+    if (ev.acao === 'desenhar' && !ev.pronto) delete svgDesenho.current[ev.agente];
     if (ev.acao === 'midia') setMidia((m) => [...new Set([...m, ev.arquivo])]);
     ultimoSnapshot.current = ev.projeto;
     agentesRef.current = ev.agentes;

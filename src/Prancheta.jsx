@@ -2,6 +2,7 @@
 // É só visual (o desenho de verdade é o código do kit.js); quando o kit recarrega, mostra o resultado.
 import React, { useEffect, useState } from 'react';
 import { gerarEtapas } from './Miniatura3D.jsx';
+import { SvgVivo } from './SvgVivo.jsx';
 import { baseMidia } from './util.js';
 
 // rabiscos de rascunho por tipo (coordenadas num papel de 300×150)
@@ -29,7 +30,7 @@ const RABISCOS = {
   ],
 };
 
-export function Prancheta({ agente, cor, nome, tipo = 'objeto', id, kit, partes = [], inicio, pronto, versao = 0, x, y, fechar }) {
+export function Prancheta({ agente, cor, nome, tipo = 'objeto', id, kit, partes = [], inicio, pronto, versao = 0, svg, x, y, fechar }) {
   // o desenho real: o objeto do kit.js montado peça por peça; refaz a cada vez que o kit é salvo
   const [etapas, setEtapas] = useState(null);
   const [quadro, setQuadro] = useState(0);
@@ -80,18 +81,21 @@ export function Prancheta({ agente, cor, nome, tipo = 'objeto', id, kit, partes 
   const tracos = RABISCOS[tipo] || RABISCOS.objeto;
   // as partes vão sendo marcadas; a última fica "desenhando" até o kit ficar pronto
   // com objeto real, cada salvamento do kit conclui uma parte; sem ele, avança com o tempo
-  const feitas = pronto ? partes.length : Math.min(partes.length - 1, id ? versao : Math.floor((agora - inicio) / 1800));
+  const feitas = pronto ? partes.length : Math.min(partes.length - 1, id || tipo === 'svg' ? versao : Math.floor((agora - inicio) / 1800));
   const ciclo = Math.floor((agora - inicio) / (tracos.length * 700 + 1500)); // redesenha em loop
   const mostrarModelo = !!etapas;
+  const mostrarSvg = tipo === 'svg' && !!svg;
 
   return (
     <div className={`prancheta ${saindo ? 'saindo' : ''}`} style={{ left: x, top: y, '--cor': cor }}>
       <div className="pr-topo">
-        ✏️ <b>{agente}</b> {pronto ? 'terminou' : 'está desenhando'} {tipo === 'cenario' ? 'o cenário' : tipo === 'personagem' ? 'o personagem' : 'o objeto'}
+        ✏️ <b>{agente}</b> {pronto ? 'terminou' : 'está desenhando'} {tipo === 'cenario' ? 'o cenário' : tipo === 'personagem' ? 'o personagem' : tipo === 'svg' ? 'a imagem' : 'o objeto'}
       </div>
       <div className="pr-nome">{nome}</div>
-      <div className={`pr-papel ${mostrarModelo ? 'pronto' : ''}`}>
-        {mostrarModelo ? (
+      <div className={`pr-papel ${mostrarModelo ? 'pronto' : ''} ${mostrarSvg ? 'svg' : ''}`}>
+        {mostrarSvg ? (
+          <SvgVivo svg={svg} cor={cor} />
+        ) : mostrarModelo ? (
           <>
             <img src={etapas.fotos[quadro]} alt="" key={quadro === etapas.fotos.length - 1 ? 'fim' : 'meio'} />
             {!pronto && <span className="pr-contador">{Math.min(etapas.pecas, Math.round(((quadro + 1) / etapas.fotos.length) * etapas.pecas))}/{etapas.pecas} peças</span>}

@@ -92,7 +92,7 @@ export function Miniatura3D({ chave, pedido, icone }) {
 
 // Etapas do desenho: monta o objeto real e fotografa peça por peça (para a prancheta).
 // Câmera fixa no objeto inteiro; a cada etapa aparece mais uma peça (na ordem em que o kit.js as criou).
-const TAM_ETAPA = 300;
+const TAM_ETAPA = 320;
 let rendEtapas = null;
 export async function gerarEtapas({ id, kit, midiaBase, cenario }, maxEtapas = 28) {
   const achado = cenario ? acharCenario(id, kit) : acharObjeto(id, kit);
@@ -107,7 +107,7 @@ export async function gerarEtapas({ id, kit, midiaBase, cenario }, maxEtapas = 2
   } catch {}
   if (!rendEtapas) {
     rendEtapas = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    rendEtapas.setSize(TAM_ETAPA * 2, TAM_ETAPA); // mesma proporção do papel da prancheta (2:1)
+    rendEtapas.setSize(TAM_ETAPA * 3, TAM_ETAPA * 2); // mesma proporção do papel da prancheta (3:2)
     rendEtapas.outputColorSpace = THREE.SRGBColorSpace;
   }
   const cena = new THREE.Scene();
@@ -122,7 +122,7 @@ export async function gerarEtapas({ id, kit, midiaBase, cenario }, maxEtapas = 2
   const centro = caixa.getCenter(new THREE.Vector3());
   const raio = caixa.getBoundingSphere(new THREE.Sphere()).radius || 1;
   // enquadra o desenho inteiro, centralizado, sem cortar (papel 2:1)
-  const ASP = 2;
+  const ASP = 1.5;
   const cam = new THREE.PerspectiveCamera(30, ASP, raio / 100, raio * 100);
   const tg = Math.tan(THREE.MathUtils.degToRad(15));
   const tam = caixa.getSize(new THREE.Vector3());

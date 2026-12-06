@@ -391,12 +391,13 @@ export default function Editor({ video, voltar, ativo }) {
         status(agente, 'desenhando', `desenhando ${ev.nome}`);
         const tela = telaRef.current?.getBoundingClientRect();
         const n = Object.keys(pranchetas).length;
-        const x = tela ? tela.left + 16 + n * 24 : 80;
-        const y = tela ? tela.top + 16 + n * 24 : 120;
+        // prancheta grande, centralizada na tela (os outros agentes esperam durante o desenho)
+        const x = Math.max(12, window.innerWidth / 2 - 260) + n * 24;
+        const y = Math.max(12, (tela ? tela.top : 60) + 4) + n * 24;
         setPranchetas((p) => ({ ...p, [agente]: { nome: ev.nome, tipo: ev.desenho, id: ev.id, kit: ev.kit, partes: ev.partes || [], inicio: Date.now(), pronto: 0, versao: 0, x, y } }));
         await esperar(60);
         // o cursor fica na barra de cima da prancheta, sem cobrir o desenho
-        await mover(agente, { x: x + 250, y: y + 14 }, vel);
+        await mover(agente, { x: x + 450, y: y + 14 }, vel);
         break;
       }
       case 'plano': {

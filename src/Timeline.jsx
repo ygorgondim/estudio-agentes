@@ -37,6 +37,12 @@ function OndaAudio({ arquivo, corteInicio = 0, duracao, volume = 1 }) {
   );
 }
 
+const GRUPOS_ADD = [
+  { titulo: 'Básico', itens: [['texto', 'texto', 'Texto'], ['legenda', 'legendas', 'Legenda'], ['emoji', 'personagens', 'Personagem'], ['imagem', 'imagem', 'Imagem'], ['audio', 'audio', 'Áudio']] },
+  { titulo: 'Visual', itens: [['forma', 'formas', 'Forma'], ['fundo', 'fundo', 'Fundo'], ['efeito', 'efeitos', 'Efeito'], ['grafico', 'graficos', 'Gráfico']] },
+  { titulo: '3D', itens: [['cena3d', 'cena3d', 'Cena 3D'], ['objeto3d', 'objetos3d', 'Objeto'], ['camera', 'camera', 'Câmera']] },
+];
+
 export default function Timeline({
   projeto,
   frame,
@@ -58,10 +64,31 @@ export default function Timeline({
   refazer,
   realce,
   soltarAsset,
+  dividir,
+  aparar,
+  duplicar,
+  remover,
 }) {
   const D = projeto.duracao;
   const segAtual = frame / projeto.fps;
   const reguaRef = useRef(null);
+  const corpoRef = useRef(null);
+  const [menuAdd, setMenuAdd] = useState(false);
+  const [imaLigado, setImaLigado] = useState(true);
+  const [zoom, setZoom] = useState(1);
+  const sel = selecionado ? projeto.clipes.find((c) => c.id === selecionado) : null;
+  // Ctrl + rolagem = zoom (listener nativo, para poder impedir o zoom da página)
+  useEffect(() => {
+    const el = corpoRef.current;
+    if (!el) return;
+    const roda = (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      setZoom((z) => limitar(+(z * (e.deltaY < 0 ? 1.2 : 1 / 1.2)).toFixed(2), 1, 12));
+    };
+    el.addEventListener('wheel', roda, { passive: false });
+    return () => el.removeEventListener('wheel', roda);
+  }, []);
   const [largura, setLargura] = useState(800);
 
   useEffect(() => {
@@ -115,6 +142,7 @@ export default function Timeline({
     const pontos = [0, D, segAtual];
     for (const o of projeto.clipes) if (o.id !== c.id) pontos.push(o.inicio, o.inicio + o.duracao);
     const ima = (t) => {
+      if (!imaLigado) return { t: arred(t, 0.05), preso: false };
       for (const p of pontos) if (Math.abs(p - t) * pxSeg < 7) return { t: p, preso: true };
       return { t: arred(t, 0.05), preso: false };
     };
@@ -171,26 +199,52 @@ export default function Timeline({
       }}
     >
       <div className="tl-barra">
-        <span className="tl-barra-rot">Adicionar</span>
-        <button onClick={() => adicionar('texto')}><Ic n="texto" /> Texto</button>
-        <button onClick={() => adicionar('legenda')}><Ic n="legendas" /> Legenda</button>
-        <button onClick={() => adicionar('emoji')}><Ic n="personagens" /> Personagem</button>
-        <button onClick={() => adicionar('imagem')}><Ic n="imagem" /> Imagem</button>
-        <button onClick={() => adicionar('forma')}><Ic n="formas" /> Forma</button>
-        <button onClick={() => adicionar('fundo')}><Ic n="fundo" /> Fundo</button>
-        <button onClick={() => adicionar('efeito')}><Ic n="efeitos" /> Efeito</button>
-        <button onClick={() => adicionar('grafico')}><Ic n="graficos" /> Gráfico</button>
-        <button onClick={() => adicionar('audio')}><Ic n="audio" /> Áudio</button>
+        <div className="menu-adicionar">
+          <button className="btn-adicionar" onClick={() => setMenuAdd((m) => !m)}>
+            <Ic n="mais" /> Adicionar <Ic n="abrir_menu" tam={12} />
+          </button>
+          {menuAdd && (
+            <>
+              <div className="menu-fundo" onPointerDown={() => setMenuAdd(false)} />
+              <div className="menu-pop menu-add">
+                {GRUPOS_ADD.map((g) => (
+                  <div key={g.titulo}>
+                    <div className="menu-titulo">{g.titulo}</div>
+                    <div className="grade-add">
+                      {g.itens.map(([tipo, ic, nome]) => (
+                        <button key={tipo} onClick={() => (adicionar(tipo), setMenuAdd(false))}>
+                          <Ic n={ic} tam={18} />
+                          {nome}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
         <span className="tl-barra-sep" />
-        <button onClick={() => adicionar('cena3d')} title="Cenário 3D"><Ic n="cena3d" /> Cena 3D</button>
-        <button onClick={() => adicionar('objeto3d')} title="Objeto 3D"><Ic n="objetos3d" /> Objeto</button>
-        <button onClick={() => adicionar('camera')} title="Movimento de câmera 3D"><Ic n="camera" /> Câmera</button>
-        <span className="tl-barra-esp" />
+        <button disabled={!sel} onClick={() => dividir(sel)} title="Dividir na agulha (S ou Ctrl+B)"><Ic n="dividir" /></button>
+        <button disabled={!sel} onClick={() => aparar(sel, 'esq')} title="Apagar à esquerda da agulha (Q)"><Ic n="aparar_esq" /></button>
+        <button disabled={!sel} onClick={() => aparar(sel, 'dir')} title="Apagar à direita da agulha (W)"><Ic n="aparar_dir" /></button>
+        <button disabled={!sel} onClick={() => duplicar(sel)} title="Duplicar (Ctrl+D)"><Ic n="duplicar" /></button>
+        <button disabled={!sel} onClick={() => remover(sel.id)} title="Excluir (Delete)"><Ic n="apagar" /></button>
+        <span className="tl-barra-sep" />
         <button onClick={desfazer} title="Desfazer (Ctrl+Z)"><Ic n="desfazer" /></button>
         <button onClick={refazer} title="Refazer (Ctrl+Shift+Z)"><Ic n="refazer" /></button>
+        <span className="tl-barra-esp" />
+        <button className={imaLigado ? 'ligado' : ''} onClick={() => setImaLigado((x) => !x)} title={`Ímã: ${imaLigado ? 'ligado' : 'desligado'} (gruda nas bordas dos clipes e na agulha)`}><Ic n="ima" /></button>
+        <span className="tl-barra-sep" />
+        <button onClick={() => setZoom((z) => Math.max(1, +(z / 1.5).toFixed(2)))} disabled={zoom <= 1} title="Afastar (Ctrl + rolagem)"><Ic n="zoom_menos" /></button>
+        <input className="tl-zoom" type="range" min={1} max={12} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} title="Zoom da timeline" />
+        <button onClick={() => setZoom((z) => Math.min(12, +(z * 1.5).toFixed(2)))} disabled={zoom >= 12} title="Aproximar (Ctrl + rolagem)"><Ic n="zoom_mais" /></button>
       </div>
-      <div className="tl-corpo">
-        <div className="tl-conteudo">
+      <div
+        className="tl-corpo"
+        ref={corpoRef}
+      >
+        <div className="tl-conteudo" style={{ width: zoom > 1 ? `calc(150px + (100% - 150px) * ${zoom})` : undefined }}>
           <div className="tl-linha tl-linha-regua">
             <div className="tl-rotulo regua-rotulo">{tempoVideo(segAtual)}</div>
             <div className="regua" ref={reguaRef} onPointerDown={arrastarAgulha}>

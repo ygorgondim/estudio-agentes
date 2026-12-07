@@ -880,6 +880,37 @@ export default function Editor({ video, voltar, ativo }) {
       avisar(e.message);
     }
   };
+  // ---------- ferramentas de edição (como num editor de vídeo) ----------
+  const agora = () => (playerRef.current?.getCurrentFrame() ?? 0) / projetoRef.current.fps;
+  const dentro = (c, t) => t > c.inicio + 0.05 && t < c.inicio + c.duracao - 0.05;
+  // divide o clipe na agulha: o original fica com a parte da esquerda, a cópia com a da direita
+  const dividir = async (c) => {
+    const t = +agora().toFixed(3);
+    if (!c || !dentro(c, t)) return avisar('Leve a agulha para dentro do clipe selecionado para dividir.');
+    const props = { ...c.props };
+    if (c.tipo === 'audio') props.corteInicio = +((c.props.corteInicio || 0) + (t - c.inicio)).toFixed(3);
+    try {
+      await acao({ acao: 'alterar', id: c.id, duracao: +(t - c.inicio).toFixed(3) });
+      const r = await acao({ acao: 'adicionar', trilha: c.trilha, nome: c.nome, inicio: t, duracao: +(c.inicio + c.duracao - t).toFixed(3), props });
+      setSelecionado(r.id);
+    } catch (e) {
+      avisar(e.message);
+    }
+  };
+  // apaga a parte do clipe antes (esquerda) ou depois (direita) da agulha
+  const aparar = async (c, lado) => {
+    const t = +agora().toFixed(3);
+    if (!c || !dentro(c, t)) return avisar('Leve a agulha para dentro do clipe selecionado para aparar.');
+    try {
+      if (lado === 'esq') {
+        const m = { inicio: t, duracao: +(c.inicio + c.duracao - t).toFixed(3) };
+        if (c.tipo === 'audio') m.props = { corteInicio: +((c.props.corteInicio || 0) + (t - c.inicio)).toFixed(3) };
+        await acao({ acao: 'alterar', id: c.id, ...m });
+      } else await acao({ acao: 'alterar', id: c.id, duracao: +(t - c.inicio).toFixed(3) });
+    } catch (e) {
+      avisar(e.message);
+    }
+  };
   const alternarTrilha = async (tid, ocultar) => {
     for (const c of projetoRef.current.clipes.filter((x) => x.trilha === tid)) {
       try {
@@ -945,7 +976,12 @@ export default function Editor({ video, voltar, ativo }) {
       } else if (ctrl && e.key.toLowerCase() === 'd' && sel) {
         e.preventDefault();
         duplicar(sel);
-      } else if (e.key === 'Escape') setSelecionado(null);
+      } else if (sel && ((ctrl && e.key.toLowerCase() === 'b') || (!ctrl && e.key.toLowerCase() === 's'))) {
+        e.preventDefault();
+        dividir(sel);
+      } else if (sel && !ctrl && e.key.toLowerCase() === 'q') aparar(sel, 'esq');
+      else if (sel && !ctrl && e.key.toLowerCase() === 'w') aparar(sel, 'dir');
+      else if (e.key === 'Escape') setSelecionado(null);
       else if (e.key === 'Home') irPara(0);
       else if (e.key.startsWith('Arrow')) {
         e.preventDefault();
@@ -1278,6 +1314,10 @@ export default function Editor({ video, voltar, ativo }) {
       </main>
 
       <Timeline
+        dividir={dividir}
+        aparar={aparar}
+        duplicar={duplicar}
+        remover={remover}
         projeto={projeto}
         frame={frame}
         irPara={irPara}

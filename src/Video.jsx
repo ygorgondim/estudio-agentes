@@ -1,7 +1,7 @@
 // Composição Remotion: desenha o vídeo a partir do projeto (clipes por trilha).
 // Cada elemento visível leva data-clipe="<id>" para o editor poder selecioná-lo.
 import React, { createContext, useContext } from 'react';
-import { AbsoluteFill, Audio, Img, Sequence, interpolate, random, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Easing, Img, Sequence, interpolate, interpolateColors, random, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { registrarFonteLocal, usarFonte } from './fontes.js';
 import { KITS } from './kits.gerado.js';
 import { Camada3D } from './Cena3D.jsx';
@@ -70,8 +70,114 @@ function transformDe(animacao, entrada, frame, fps) {
   }
 }
 
+// ---------- keyframes, transformação geral e transições (valem para qualquer clipe) ----------
+export const CURVAS = {
+  linear: (p) => p,
+  suave: Easing.inOut(Easing.cubic),
+  entrada: Easing.in(Easing.cubic),
+  saida: Easing.out(Easing.cubic),
+  elastico: Easing.out(Easing.elastic(1.2)),
+  salto: Easing.out(Easing.bounce),
+  degrau: (p) => (p < 1 ? 0 : 1),
+};
+const ehCor = (v) => typeof v === 'string' && /^(#|rgb|hsl)/i.test(v);
+// props.chaves = { campo: [{ t (s, desde o início do clipe), v, curva }] }
+export function valorNaChave(lista, t) {
+  const ks = [...lista].sort((a, b) => a.t - b.t);
+  if (!ks.length) return undefined;
+  if (t <= ks[0].t) return ks[0].v;
+  const ult = ks[ks.length - 1];
+  if (t >= ult.t) return ult.v;
+  let i = 0;
+  while (ks[i + 1].t < t) i++;
+  const a = ks[i];
+  const b = ks[i + 1];
+  const p = (CURVAS[a.curva] || CURVAS.suave)(Math.min(1, Math.max(0, (t - a.t) / Math.max(1e-6, b.t - a.t))));
+  if (typeof a.v === 'number' && typeof b.v === 'number') return a.v + (b.v - a.v) * p;
+  if (ehCor(a.v) && ehCor(b.v)) return interpolateColors(p, [0, 1], [a.v, b.v]);
+  return p < 0.5 ? a.v : b.v;
+}
+export function propsNoTempo(props, t) {
+  const ch = props?.chaves;
+  if (!ch || typeof ch !== 'object') return props || {};
+  const out = { ...props };
+  for (const [k, lista] of Object.entries(ch)) if (Array.isArray(lista) && lista.length) out[k] = valorNaChave(lista, t);
+  return out;
+}
+
+const Transformacao = createContext(null);
+
+// transição de entrada/saída: props.transEntrada / transSaida = fade | deslizar | subir | zoom | flash | glitch | desfoque; transDur em s
+export const TRANSICOES = ['fade', 'deslizar', 'subir', 'zoom', 'flash', 'glitch', 'desfoque'];
+function estiloTransicao(tipo, k, frame) {
+  // k: 0 = escondido, 1 = normal
+  const i = 1 - k;
+  switch (tipo) {
+    case 'fade':
+      return { op: k };
+    case 'deslizar':
+      return { op: Math.min(1, k * 1.5), tr: `translateX(${i * -320}px)` };
+    case 'subir':
+      return { op: Math.min(1, k * 1.5), tr: `translateY(${i * 160}px)` };
+    case 'zoom':
+      return { op: k, tr: `scale(${0.4 + 0.6 * k})` };
+    case 'desfoque':
+      return { op: k, filtro: `blur(${i * 24}px)` };
+    case 'glitch': {
+      const j = i > 0.02 ? (random(`g${frame}`) - 0.5) * 80 * i : 0;
+      return { op: k > 0.05 ? 1 : 0, tr: `translateX(${j}px) skewX(${j * 0.2}deg)`, filtro: i > 0.02 ? `hue-rotate(${i * 180}deg) saturate(${1 + i * 3})` : undefined };
+    }
+    case 'flash':
+      return { op: k > 0.5 ? 1 : 0, flash: Math.max(0, 1 - Math.abs(k - 0.5) * 2) };
+    default:
+      return {};
+  }
+}
+
 function Posicionado({ x = 50, y = 50, children, style }) {
-  return <div style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: 'translate(-50%, -50%)', ...style }}>{children}</div>;
+  const tf = useContext(Transformacao);
+  let transform = 'translate(-50%, -50%)';
+  let opacity = style?.opacity;
+  let filter;
+  if (tf) {
+    if (tf.tr) transform += ` ${tf.tr}`;
+    if (tf.rotacao) transform += ` rotate(${tf.rotacao}deg)`;
+    if (tf.escala != null && tf.escala !== 1) transform += ` scale(${tf.escala})`;
+    if (tf.op != null) opacity = (opacity ?? 1) * tf.op;
+    filter = tf.filtro;
+  }
+  return <div style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, ...style, transform, opacity, filter }}>{children}</div>;
+}
+
+// Envolve cada clipe: aplica keyframes, rotação/escala/opacidade gerais e transições
+function Clipe({ c, C, dur }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const props = propsNoTempo(c.props || {}, frame / fps);
+  const td = Math.max(1, Math.round((props.transDur ?? 0.5) * fps));
+  let tr = {};
+  if (props.transEntrada && frame < td) tr = estiloTransicao(props.transEntrada, frame / td, frame);
+  else if (props.transSaida && frame > dur - td) tr = estiloTransicao(props.transSaida, Math.max(0, (dur - frame) / td), frame);
+  const geral = c.tipo !== 'forma'; // a forma já tem rotação e opacidade próprias
+  const tf = {
+    rotacao: geral ? props.rotacao : 0,
+    escala: props.escala,
+    op: (geral && props.opacidade != null ? props.opacidade : 1) * (tr.op ?? 1),
+    tr: tr.tr,
+    filtro: tr.filtro,
+  };
+  const telaCheia = c.tipo === 'fundo' || c.tipo === 'efeito';
+  const conteudo = <C id={c.id} props={props} duracaoFrames={dur} inicio={c.inicio} />;
+  return (
+    <>
+      {telaCheia ? (
+        <AbsoluteFill style={{ pointerEvents: 'none', opacity: tf.op, transform: [tf.tr, tf.escala != null && tf.escala !== 1 ? `scale(${tf.escala})` : ''].filter(Boolean).join(' ') || undefined, filter: tf.filtro }}>{conteudo}</AbsoluteFill>
+      ) : (
+        <Transformacao.Provider value={tf}>{conteudo}</Transformacao.Provider>
+      )}
+      {tr.flash > 0 && <AbsoluteFill style={{ background: '#fff', opacity: tr.flash, pointerEvents: 'none' }} />}
+    </>
+  );
 }
 
 function Fundo({ id, props }) {
@@ -105,16 +211,58 @@ function Forma({ id, props, duracaoFrames }) {
   );
 }
 
-function Personagem({ id, props, duracaoFrames }) {
-  const { emoji = '⭐', imagem, tamanho = 220, x = 50, y = 50, animacao = 'pop' } = props;
+// Boca falando: fala = { desde (s, tempo do VÍDEO do 1º nível), fps (níveis por segundo), niveis ("0"–"9" por amostra), passo (quadros de boca por segundo, padrão 12: movimento de recorte) }
+function aberturaDaBoca(fala, t) {
+  if (!fala?.niveis) return 0;
+  const passo = fala.passo ?? 12;
+  const tq = Math.floor(t * passo + 1e-6) / passo;
+  const i = Math.round((tq - (fala.desde ?? 0)) * (fala.fps ?? 30));
+  const v = parseInt(fala.niveis[i] ?? '0', 36);
+  return Number.isFinite(v) ? Math.min(1, v / 9) : 0;
+}
+
+// Cabeça em peças sobre o corpo: cabeca = { topo, queixo, boca?, x, y (centro, % da LARGURA do corpo), largura (% do corpo), giro (graus), abre (% da largura da cabeça que o queixo desce com a boca toda aberta) }
+// As três imagens têm a mesma tela e já vêm alinhadas; o queixo desce conforme a fala.
+function Cabeca({ cabeca, tamanho, nivel, frame }) {
+  const midia = useMidia();
+  const { topo, queixo, boca, x = 50, y = 25, largura = 40, giro = 0, abre = 6 } = cabeca;
+  const w = (tamanho * largura) / 100;
+  const desce = (abre / 100) * w * nivel;
+  const mexe = Math.sin(frame / 19) * 1.1;
+  const camada = { position: 'absolute', left: 0, top: 0, width: '100%', display: 'block' };
+  return (
+    <div style={{ position: 'absolute', left: `${x}%`, top: (tamanho * y) / 100, width: w, transform: `translate(-50%, -50%) rotate(${giro + mexe}deg)`, transformOrigin: '50% 70%' }}>
+      {boca && <Img src={midia(boca)} style={camada} />}
+      {queixo && <Img src={midia(queixo)} style={{ ...camada, transform: `translateY(${desce}px)` }} />}
+      <Img src={midia(topo)} style={{ position: 'relative', width: '100%', display: 'block', filter: 'drop-shadow(0 3px 2px rgba(0,0,0,0.35))' }} />
+    </div>
+  );
+}
+
+function Personagem({ id, props, duracaoFrames, inicio = 0 }) {
+  const { emoji = '⭐', imagem, tamanho = 220, x = 50, y = 50, animacao = 'pop', cabeca, fala, corte = false, balanco: amplitude = 3, espelhar = false, contorno } = props;
   const midia = useMidia();
   const { frame, fps, entrada, saida } = useEntradaSaida(duracaoFrames, animacao);
-  const balanco = animacao === 'flutuar' ? 0 : Math.sin(frame / 12) * 3;
+  const balanco = animacao === 'flutuar' ? 0 : Math.sin(frame / 12) * amplitude;
+  const nivel = cabeca ? aberturaDaBoca(fala, inicio + frame / fps) : 0;
+  // contorno: borda de papel recortado (px), feita com sombras duras em volta da silhueta
+  const borda = contorno ? [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].map(([a, b]) => `drop-shadow(${(a * contorno).toFixed(1)}px ${(b * contorno).toFixed(1)}px 0 #F3F1EC)`).join(' ') + ' ' : '';
   return (
-    <Posicionado x={x} y={y} style={{ opacity: saida }}>
+    <Posicionado x={x} y={y} style={{ opacity: corte ? 1 : saida }}>
       <div style={transformDe(animacao, entrada, frame, fps)}>
-        <div data-clipe={id} style={{ transform: `rotate(${balanco}deg)`, filter: 'drop-shadow(0 18px 30px rgba(0,0,0,0.35))' }}>
-          {imagem ? <Img src={midia(imagem)} style={{ width: tamanho, display: 'block' }} /> : <div style={{ fontSize: tamanho, lineHeight: 1 }}>{emoji}</div>}
+        <div data-clipe={id} style={{ transform: `rotate(${balanco}deg)${espelhar ? ' scaleX(-1)' : ''}`, filter: `${borda}drop-shadow(0 18px 30px rgba(0,0,0,0.35))` }}>
+          {imagem ? (
+            cabeca ? (
+              <div style={{ position: 'relative', width: tamanho }}>
+                <Img src={midia(imagem)} style={{ width: tamanho, display: 'block' }} />
+                <Cabeca cabeca={cabeca} tamanho={tamanho} nivel={nivel} frame={frame} />
+              </div>
+            ) : (
+              <Img src={midia(imagem)} style={{ width: tamanho, display: 'block' }} />
+            )
+          ) : (
+            <div style={{ fontSize: tamanho, lineHeight: 1 }}>{emoji}</div>
+          )}
         </div>
       </div>
     </Posicionado>
@@ -541,8 +689,13 @@ export function Video({ projeto, midiaBase = '/midia/', semAudio = false, miniat
   const { fps } = useVideoConfig();
   registrarFontesDosKits(midiaBase);
   const ordem = (t) => (t === 'audio' ? 99 : ORDEM.indexOf(t));
-  const visiveis = (projeto?.clipes || []).filter((c) => !c.oculto && !(semAudio && c.tipo === 'audio'));
-  const clipes3d = visiveis.filter((c) => TRILHAS_3D.includes(c.trilha));
+  const frameAtual = useCurrentFrame();
+  const mudas = projeto?.trilhasEstado || {};
+  const visiveis = (projeto?.clipes || []).filter((c) => !c.oculto && !(c.tipo === 'audio' && (semAudio || mudas[c.trilha]?.muda)));
+  // 3D: os keyframes são resolvidos aqui (a camada 3D lê as props direto)
+  const clipes3d = visiveis
+    .filter((c) => TRILHAS_3D.includes(c.trilha))
+    .map((c) => (c.props?.chaves ? { ...c, props: propsNoTempo(c.props, frameAtual / fps - c.inicio) } : c));
   const clipes = visiveis.filter((c) => !TRILHAS_3D.includes(c.trilha)).sort((a, b) => ordem(a.trilha) - ordem(b.trilha) || a.inicio - b.inicio);
   const iFundo = clipes.filter((c) => c.trilha === 'fundo').length;
   const camada3d = clipes3d.some((c) => c.trilha === 'cena3d' || c.trilha === 'objetos3d') ? <Camada3D key="__3d" clipes={clipes3d} projeto={projeto} midiaBase={midiaBase} miniatura={miniatura} /> : null;
@@ -564,7 +717,7 @@ function desenhar(c, fps) {
   const dur = Math.max(1, Math.round(c.duracao * fps));
   return (
     <Sequence key={c.id} from={de} durationInFrames={dur} name={c.nome} layout="none">
-      <C id={c.id} props={c.props || {}} duracaoFrames={dur} />
+      <Clipe c={c} C={C} dur={dur} />
     </Sequence>
   );
 }

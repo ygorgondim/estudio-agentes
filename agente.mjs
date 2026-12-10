@@ -166,11 +166,19 @@ async function main() {
       if (plano.length) console.log(`Seu plano: ${plano.map((t, i) => `${i + 1}.${t.feito ? '✓' : ' '} ${t.texto}`).join(' | ')}`);
       console.log(recados.length ? `\n📩 Recados novos para você:\n${recados.map((m) => `  de ${m.de}: ${m.mensagem}`).join('\n')}` : '\n📩 Nenhum recado novo.');
     }
+    const travas = Object.entries(projeto.trilhasEstado || {}).filter(([, e]) => e.travada).map(([t]) => t);
+    if (travas.length) console.log(`🔒 Trilhas travadas pelo usuário (não mexa): ${travas.join(', ')}`);
+    if (projeto.marcadores?.length) console.log(`Marcadores: ${projeto.marcadores.map((m) => `${fmt(m.t)}${m.nome ? ` "${m.nome}"` : ''}`).join(', ')}`);
+    const abertos = (projeto.comentarios || []).filter((c) => !c.resolvido);
+    if (abertos.length) {
+      console.log(`\n📝 Pedidos e comentários do usuário (atenda e depois rode: resolver '{"id":"<id>","resposta":"..."}'):`);
+      for (const c of abertos) console.log(`  [${c.id}] ${c.tipo === 'pedido' ? `pedido${c.para ? ` para ${c.para}` : ''}` : 'nota'}${c.clipe ? ` · clipe ${c.clipe}` : ''}${c.t != null ? ` · em ${fmt(c.t)}` : ''}: ${c.texto}`);
+    }
     for (const t of projeto.trilhas) {
       const cs = projeto.clipes.filter((c) => c.trilha === t.id).sort((a, b) => a.inicio - b.inicio);
       console.log(`\n[${t.id}] ${cs.length ? '' : '(vazia)'}`);
       for (const c of cs)
-        console.log(`  ${c.id.padEnd(5)} ${fmt(c.inicio)}–${fmt(c.inicio + c.duracao)}  "${c.nome}"  por ${c.autor}${c.oculto ? ' [oculto]' : ''}  ${JSON.stringify(c.props)}`);
+        console.log(`  ${c.id.padEnd(5)} ${fmt(c.inicio)}–${fmt(c.inicio + c.duracao)}  "${c.nome}"  por ${c.autor}${c.oculto ? ' [oculto]' : ''}${c.grupo ? ` [grupo ${c.grupo}]` : ''}  ${JSON.stringify(c.props)}`);
     }
     return;
   }

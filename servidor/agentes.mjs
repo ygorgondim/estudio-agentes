@@ -339,6 +339,10 @@ function validarMidia(v, props, tipo) {
     if (!ok.includes(props.arquivo)) throw new Error(`o arquivo "${props.arquivo}" não está na mídia deste vídeo (use "midia" para adicionar)`);
   }
   if (props.imagem && !ok.includes(props.imagem)) throw new Error(`a imagem "${props.imagem}" não está na mídia deste vídeo (use "midia" para adicionar)`);
+  for (const k of ['topo', 'queixo', 'boca']) {
+    const arq = props.cabeca?.[k];
+    if (arq && !ok.includes(arq)) throw new Error(`a peça da cabeça "${arq}" (cabeca.${k}) não está na mídia deste vídeo (use "midia" para adicionar)`);
+  }
   if (tipo === 'objeto3d' && props.objeto === 'modelo' && props.arquivo && !ok.includes(props.arquivo)) throw new Error(`o modelo "${props.arquivo}" não está na mídia deste vídeo (use "midia" para adicionar)`);
 }
 
@@ -359,14 +363,31 @@ function nomeMidiaLivre(v, original) {
 }
 
 // Toda mudança no projeto passa aqui: guarda o estado anterior para desfazer.
+let agenteAtual = null;
+let acaoAtual = null;
 function mudar(v, fn) {
   const antes = copia(v.projeto);
+  // marca a versão guardada (para o histórico visual)
+  Object.defineProperty(antes, '_versao', { value: { ts: Date.now(), por: agenteAtual, acao: acaoAtual }, enumerable: false, writable: true });
   const r = fn();
   v.desfazer.push(antes);
   if (v.desfazer.length > 150) v.desfazer.shift();
   v.refazer.length = 0;
   salvarProjeto(v);
   return r;
+}
+
+function travada(v, trilha, agente) {
+  if (agente !== HUMANO && v.projeto.trilhasEstado?.[trilha]?.travada) throw new Error(`a trilha "${trilha}" está travada pelo usuário; não mexa nela`);
+}
+
+const ARQ_ESTILOS = path.join(process.env.USERPROFILE || process.env.HOME || '.', '.estudio-agentes', 'estilos.json');
+function lerEstilos() {
+  try {
+    return JSON.parse(fs.readFileSync(ARQ_ESTILOS, 'utf8'));
+  } catch {
+    return [];
+  }
 }
 
 function semVideo() {
@@ -376,6 +397,8 @@ function semVideo() {
 async function executar(corpo) {
   const { agente, acao } = corpo;
   if (!agente || typeof agente !== 'string') throw new Error('falta o nome do agente');
+  agenteAtual = agente;
+  acaoAtual = acao;
 
   // ----- ações da biblioteca
   if (acao === 'criar' || acao === 'novo') {
@@ -480,8 +503,31 @@ async function executar(corpo) {
         if (d != null) v.projeto.duracao = d;
         if (formato) Object.assign(v.projeto, { formato, largura: FORMATOS[formato].largura, altura: FORMATOS[formato].altura });
         if (kit !== undefined) v.projeto.kit = kit;
+        if (Array.isArray(corpo.marcadores))
+          v.projeto.marcadores = corpo.marcadores
+            .map((m) => ({ t: +num(m.t, 'marcador.t').toFixed(3), nome: m.nome ? String(m.nome).slice(0, 60) : undefined, cor: m.cor ? String(m.cor).slice(0, 20) : undefined }))
+            .filter((m) => m.t >= 0 && m.t <= v.projeto.duracao)
+            .sort((a, b) => a.t - b.t);
+        if (corpo.trilhasEstado && typeof corpo.trilhasEstado === 'object') {
+          const e = {};
+          for (const [tid, st] of Object.entries(corpo.trilhasEstado)) if (TRILHAS.some((t) => t.id === tid) && st && (st.travada || st.muda)) e[tid] = { travada: !!st.travada, muda: !!st.muda };
+          v.projeto.trilhasEstado = e;
+        }
+        if (Array.isArray(corpo.comentarios))
+          v.projeto.comentarios = corpo.comentarios.slice(0, 300).map((c) => ({
+            id: String(c.id || Math.random().toString(36).slice(2, 9)),
+            tipo: c.tipo === 'pedido' ? 'pedido' : 'nota',
+            t: c.t != null ? +num(c.t, 'comentario.t').toFixed(3) : undefined,
+            clipe: c.clipe ? String(c.clipe) : undefined,
+            para: c.para ? String(c.para).slice(0, 40) : undefined,
+            texto: String(c.texto || '').slice(0, 2000),
+            autor: String(c.autor || agente).slice(0, 40),
+            ts: Number(c.ts) || Date.now(),
+            resolvido: !!c.resolvido,
+            resposta: c.resposta ? String(c.resposta).slice(0, 2000) : undefined,
+          }));
       });
-      transmitir(v, { acao, agente, titulo: v.projeto.titulo, duracao: v.projeto.duracao, formato: v.projeto.formato, kit: v.projeto.kit });
+      transmitir(v, { acao, agente, titulo: v.projeto.titulo, duracao: v.projeto.duracao, formato: v.projeto.formato, kit: v.projeto.kit, marcadores: v.projeto.marcadores, trilhasEstado: v.projeto.trilhasEstado, comentarios: v.projeto.comentarios });
       return { ok: true };
     }
 
@@ -498,6 +544,7 @@ async function executar(corpo) {
     case 'adicionar': {
       const trilha = TRILHAS.find((t) => t.id === corpo.trilha);
       if (!trilha) throw new Error(`trilha inválida. Use uma destas: ${TRILHAS.map((t) => t.id).join(', ')}`);
+      travada(v, trilha.id, agente);
       const inicio = num(corpo.inicio ?? 0, 'inicio');
       const duracao = num(corpo.duracao ?? 3, 'duracao');
       validarTempo(v, inicio, duracao);
@@ -515,6 +562,7 @@ async function executar(corpo) {
 
     case 'alterar': {
       const c = acharClipe(v, corpo.id);
+      travada(v, c.trilha, agente);
       const antes = copia(c);
       const inicio = corpo.inicio != null ? num(corpo.inicio, 'inicio') : c.inicio;
       const duracao = corpo.duracao != null ? num(corpo.duracao, 'duracao') : c.duracao;
@@ -528,6 +576,10 @@ async function executar(corpo) {
         alvo.duracao = duracao;
         if (corpo.nome != null) alvo.nome = String(corpo.nome);
         if (corpo.oculto != null) alvo.oculto = !!corpo.oculto;
+        if (corpo.grupo !== undefined) {
+          if (corpo.grupo) alvo.grupo = String(corpo.grupo).slice(0, 40);
+          else delete alvo.grupo;
+        }
         alvo.props = novasProps;
         alvo.autor = agente;
       });
@@ -537,10 +589,37 @@ async function executar(corpo) {
 
     case 'remover': {
       const c = acharClipe(v, corpo.id);
+      travada(v, c.trilha, agente);
       mudar(v, () => {
         v.projeto.clipes = v.projeto.clipes.filter((x) => x.id !== c.id);
       });
       transmitir(v, { acao, agente, id: c.id, clipe: c });
+      return { ok: true };
+    }
+
+    case 'restaurar': {
+      // volta o projeto para uma versão guardada (o atual vira mais um passo do desfazer)
+      const i = Math.round(num(corpo.indice, 'indice'));
+      const alvo = v.desfazer[i];
+      if (!alvo) throw new Error('versão não encontrada');
+      mudar(v, () => {
+        v.projeto = { ...copia(alvo), trilhas: TRILHAS };
+      });
+      transmitir(v, { acao: 'desfazer', agente, restaurou: true });
+      return { ok: true };
+    }
+
+    case 'resolver': {
+      // marca um pedido/comentário como atendido: {"id":"...","resposta":"..."}
+      const lista = v.projeto.comentarios || [];
+      const c = lista.find((x) => x.id === corpo.id);
+      if (!c) throw new Error(`comentário "${corpo.id}" não existe (veja "ver")`);
+      mudar(v, () => {
+        const a = v.projeto.comentarios.find((x) => x.id === corpo.id);
+        a.resolvido = true;
+        if (corpo.resposta) a.resposta = String(corpo.resposta).slice(0, 2000);
+      });
+      transmitir(v, { acao: 'meta', agente, titulo: v.projeto.titulo, duracao: v.projeto.duracao, formato: v.projeto.formato, kit: v.projeto.kit, marcadores: v.projeto.marcadores, trilhasEstado: v.projeto.trilhasEstado, comentarios: v.projeto.comentarios });
       return { ok: true };
     }
 
@@ -769,6 +848,21 @@ export function servidorDeAgentes() {
               podeDesfazer: v.desfazer.length,
               podeRefazer: v.refazer.length,
             });
+          }
+
+          if (req.method === 'GET' && rota === '/api/versoes') {
+            const v = obter(url.searchParams.get('video') || estado.ativo);
+            const versoes = v.desfazer.map((p, indice) => ({ indice, ...(p._versao || {}), clipes: p.clipes.length, projeto: p })).slice(-40).reverse();
+            return json(res, 200, { ok: true, versoes });
+          }
+          if (rota === '/api/estilos') {
+            if (req.method === 'POST') {
+              const lista = await lerJsonReq(req);
+              if (!Array.isArray(lista)) throw new Error('lista de estilos inválida');
+              fs.mkdirSync(path.dirname(ARQ_ESTILOS), { recursive: true });
+              fs.writeFileSync(ARQ_ESTILOS, JSON.stringify(lista.slice(0, 200), null, 1));
+            }
+            return json(res, 200, { ok: true, estilos: lerEstilos() });
           }
 
           if (req.method === 'GET' && rota === '/api/historico') {

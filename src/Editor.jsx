@@ -9,6 +9,8 @@ import PainelCodigo from './Codigo.jsx';
 import { Ic } from './Icone.jsx';
 import { PainelAssets, PainelVoz } from './Assets.jsx';
 import { Prancheta } from './Prancheta.jsx';
+import { Thumbnail } from '@remotion/player';
+import { estiloDe } from './Inspetor.jsx';
 import { ARRASTAVEL, EXT_AUDIO, EXT_IMAGEM, EXT_MODELO, NOME_TIPO, NOVOS } from './esquema.js';
 
 const FORMATOS = { '16:9': 'horizontal', '9:16': 'vertical', '1:1': 'quadrado', '4:5': 'retrato' };
@@ -20,7 +22,7 @@ const EDITA = ['adicionar', 'alterar', 'remover'];
 function diffs(antes, depois) {
   const out = [];
   if (!antes) return out;
-  for (const k of ['inicio', 'duracao', 'nome', 'oculto']) if (JSON.stringify(antes[k]) !== JSON.stringify(depois[k])) out.push({ campo: k, antes: antes[k], depois: depois[k] });
+  for (const k of ['inicio', 'duracao', 'nome', 'oculto', 'grupo']) if (JSON.stringify(antes[k]) !== JSON.stringify(depois[k])) out.push({ campo: k, antes: antes[k], depois: depois[k] });
   const chaves = new Set([...Object.keys(antes.props || {}), ...Object.keys(depois.props || {})]);
   for (const k of chaves) if (JSON.stringify(antes.props?.[k]) !== JSON.stringify(depois.props?.[k])) out.push({ campo: k, antes: antes.props?.[k], depois: depois.props?.[k] });
   return out;
@@ -101,6 +103,15 @@ export default function Editor({ video, voltar, ativo }) {
   const [pranchetas, setPranchetas] = useState({});
   const [menuAgentes, setMenuAgentes] = useState(false);
   const [menuProps, setMenuProps] = useState(false);
+  const [selecao, _setSelecao] = useState([]); // todos os selecionados (o "selecionado" é o principal)
+  const selecaoRef = useRef([]);
+  const [menuCtx, setMenuCtx] = useState(null); // menu do botão direito {x, y, id}
+  const [pedido, setPedido] = useState(null); // diálogo "pedir ao agente" {clipe, para, texto}
+  const [versoes, setVersoes] = useState(null); // painel de versões
+  const [estilos, setEstilos] = useState([]);
+  const [taxa, setTaxa] = useState(1); // J/K/L
+  const [registroMin, setRegistroMin] = useState(() => lerPref('registroMin', false));
+  useEffect(() => salvarPref('registroMin', registroMin), [registroMin]);
   const svgDesenho = useRef({}); // agente → SVG mais recente que chegou antes da prancheta abrir // agente → o que está desenhando (objeto/cenário do kit)
   const [conectado, setConectado] = useState(false);
   const [seguir, setSeguir] = useState(() => lerPref('seguir', true));
@@ -151,10 +162,41 @@ export default function Editor({ video, voltar, ativo }) {
     seguirRef.current = seguir;
     salvarPref('seguir', seguir);
   }, [seguir]);
-  const setSelecionado = useCallback((id) => {
-    selecionadoRef.current = id;
-    _setSelecionado(id);
+  // grupos: selecionar um clipe do grupo seleciona o grupo todo
+  const comGrupo = (ids) => {
+    const cl = projetoRef.current?.clipes || [];
+    const gs = new Set(cl.filter((c) => ids.includes(c.id) && c.grupo).map((c) => c.grupo));
+    return [...new Set([...ids, ...cl.filter((c) => c.grupo && gs.has(c.grupo)).map((c) => c.id)])];
+  };
+  const definirSelecao = useCallback((lista, principal) => {
+    selecaoRef.current = lista;
+    _setSelecao(lista);
+    const p = principal !== undefined ? principal : lista[lista.length - 1] ?? null;
+    selecionadoRef.current = p;
+    _setSelecionado(p);
   }, []);
+  // somar: Shift/Ctrl (liga/desliga); manter: clicou num que já está na seleção (para arrastar todos)
+  const setSelecionado = useCallback((id, { somar = false, manter = false } = {}) => {
+    if (id == null) return definirSelecao([], null);
+    const atual = selecaoRef.current;
+    if (manter && atual.includes(id)) return definirSelecao(atual, id);
+    if (somar) {
+      if (atual.includes(id)) {
+        const tirar = comGrupo([id]);
+        const resto = atual.filter((x) => !tirar.includes(x));
+        return definirSelecao(resto);
+      }
+      return definirSelecao([...new Set([...atual, ...comGrupo([id])])], id);
+    }
+    definirSelecao(comGrupo([id]), id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [definirSelecao]);
+  const selecionarLista = useCallback((ids, somar = false) => definirSelecao(comGrupo(somar ? [...new Set([...selecaoRef.current, ...ids])] : ids)), [definirSelecao]);
+  const clipesSel = () => {
+    const p = projetoRef.current;
+    return p ? selecaoRef.current.map((id) => p.clipes.find((c) => c.id === id)).filter(Boolean) : [];
+  };
+  const trilhaTravada = (tid) => !!projetoRef.current?.trilhasEstado?.[tid]?.travada;
   const interagiu = useCallback(() => {
     ultimaInteracao.current = Date.now();
   }, []);
@@ -232,6 +274,17 @@ export default function Editor({ video, voltar, ativo }) {
       timersEnvio.current[id] = setTimeout(() => enviarPendente(id), imediato ? 0 : 350);
     },
     [editarLocal, enviarPendente],
+  );
+  // inspetor com vários selecionados: props valem para todos do mesmo tipo
+  const editarSel = useCallback(
+    (id, m, op) => {
+      const p = projetoRef.current;
+      const base = p.clipes.find((c) => c.id === id);
+      const outros = m.props && selecaoRef.current.length > 1 ? selecaoRef.current.filter((x) => x !== id).map((x) => p.clipes.find((c) => c.id === x)).filter((c) => c && c.tipo === base?.tipo) : [];
+      editar(id, m, op);
+      for (const c of outros) editar(c.id, { props: m.props }, op);
+    },
+    [editar],
   );
   const enviarMidia = useCallback(
     async (arquivo) => {
@@ -341,7 +394,7 @@ export default function Editor({ video, voltar, ativo }) {
         break;
       case 'remover':
         setProjeto((p) => ({ ...p, clipes: p.clipes.filter((c) => c.id !== ev.id) }));
-        if (selecionadoRef.current === ev.id) setSelecionado(null);
+        if (selecaoRef.current.includes(ev.id)) definirSelecao(selecaoRef.current.filter((x) => x !== ev.id));
         break;
       case 'criar':
       case 'novo':
@@ -880,6 +933,161 @@ export default function Editor({ video, voltar, ativo }) {
       avisar(e.message);
     }
   };
+  const removerSel = async () => {
+    const lista = clipesSel().filter((c) => !trilhaTravada(c.trilha));
+    definirSelecao([]);
+    for (const c of lista) await remover(c.id);
+  };
+  const duplicarSel = async () => {
+    const lista = clipesSel();
+    if (lista.length <= 1) return lista[0] && duplicar(lista[0]);
+    await colarClipes(lista.map(copiaClipe), Math.max(...lista.map((c) => c.inicio + c.duracao)), true);
+  };
+  // ---------- copiar / colar ----------
+  const copiaClipe = (c) => ({ trilha: c.trilha, tipo: c.tipo, nome: c.nome, inicio: c.inicio, duracao: c.duracao, props: JSON.parse(JSON.stringify(c.props || {})), grupo: c.grupo });
+  const copiar = (cortar = false) => {
+    const lista = clipesSel();
+    if (!lista.length) return;
+    salvarPref('area', { origem: video, clipes: lista.map(copiaClipe) });
+    avisar(`${lista.length} clipe(s) ${cortar ? 'recortado(s)' : 'copiado(s)'}.`);
+    if (cortar) removerSel();
+  };
+  // cola na agulha mantendo as distâncias entre os clipes (vale entre vídeos)
+  const colarClipes = async (lista, em, manterGrupo = false) => {
+    const p = projetoRef.current;
+    const t0 = Math.min(...lista.map((c) => c.inicio));
+    const novos = [];
+    const grupos = {};
+    for (const c of lista) {
+      if (trilhaTravada(c.trilha)) continue;
+      let ini = +(em + (c.inicio - t0)).toFixed(3);
+      const dur = Math.min(c.duracao, p.duracao);
+      if (ini + dur > p.duracao) ini = Math.max(0, +(p.duracao - dur).toFixed(3));
+      try {
+        const r = await acao({ acao: 'adicionar', trilha: c.trilha, nome: c.nome, inicio: ini, duracao: dur, props: c.props });
+        novos.push(r.id);
+        if (c.grupo && manterGrupo !== false) (grupos[c.grupo] ||= []).push(r.id);
+      } catch (e) {
+        avisar(e.message.includes('não está na mídia') ? `${e.message} (o arquivo é de outro vídeo)` : e.message);
+      }
+    }
+    for (const ids of Object.values(grupos)) {
+      const g = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+      for (const id of ids) await acao({ acao: 'alterar', id, grupo: g }).catch(() => {});
+    }
+    if (novos.length) definirSelecao(novos);
+  };
+  const colar = () => {
+    const a = lerPref('area', null);
+    if (!a?.clipes?.length) return avisar('Nada copiado ainda.');
+    colarClipes(a.clipes, agora());
+  };
+  const colarEstilo = () => {
+    const a = lerPref('area', null);
+    const fonte = a?.clipes?.[0];
+    const alvos = clipesSel();
+    if (!fonte || !alvos.length) return avisar('Copie um clipe e selecione onde colar o estilo.');
+    const est = estiloDe(fonte.props);
+    let n = 0;
+    for (const c of alvos) if (c.tipo === fonte.tipo || ['texto', 'legenda'].includes(c.tipo) === ['texto', 'legenda'].includes(fonte.tipo)) (editar(c.id, { props: est }, { imediato: true }), n++);
+    avisar(n ? `Estilo colado em ${n} clipe(s).` : 'O estilo copiado é de outro tipo de clipe.');
+  };
+  // ---------- grupos ----------
+  const agrupar = async (desfazerGrupo = false) => {
+    const lista = clipesSel();
+    if (!desfazerGrupo && lista.length < 2) return avisar('Selecione 2 ou mais clipes para agrupar (Shift + clique).');
+    const g = desfazerGrupo ? null : `g${Date.now().toString(36)}`;
+    for (const c of lista) await acao({ acao: 'alterar', id: c.id, grupo: g }).catch((e) => avisar(e.message));
+    avisar(desfazerGrupo ? 'Grupo desfeito.' : `${lista.length} clipes agrupados.`);
+  };
+  // ---------- marcadores, trilhas, comentários ----------
+  const marcadores = () => projetoRef.current?.marcadores || [];
+  const alternarMarcador = (t = agora()) => {
+    const lista = marcadores();
+    const perto = lista.find((m) => Math.abs(m.t - t) < 0.05);
+    salvarMeta({ marcadores: perto ? lista.filter((m) => m !== perto) : [...lista, { t: +t.toFixed(3) }] });
+  };
+  const removerMarcador = (m) => salvarMeta({ marcadores: marcadores().filter((x) => x.t !== m.t) });
+  const estadoTrilha = (tid, campo) => {
+    const e = { ...(projetoRef.current?.trilhasEstado || {}) };
+    e[tid] = { ...(e[tid] || {}), [campo]: !e[tid]?.[campo] };
+    salvarMeta({ trilhasEstado: e });
+  };
+  const comentarios = () => projetoRef.current?.comentarios || [];
+  const salvarComentarios = (lista) => salvarMeta({ comentarios: lista });
+  const comentar = (t = agora()) => {
+    const texto = prompt(`Comentário em ${t1(t)}:`);
+    if (texto) salvarComentarios([...comentarios(), { id: Math.random().toString(36).slice(2, 9), tipo: 'nota', t: +t.toFixed(3), texto, autor: HUMANO, ts: Date.now() }]);
+  };
+  const enviarPedido = () => {
+    if (!pedido?.texto?.trim()) return;
+    const c = pedido.clipe;
+    salvarComentarios([...comentarios(), { id: Math.random().toString(36).slice(2, 9), tipo: 'pedido', clipe: c?.id, t: c ? c.inicio : +agora().toFixed(3), para: pedido.para || undefined, texto: pedido.texto.trim(), autor: HUMANO, ts: Date.now() }]);
+    setPedido(null);
+    avisar('Pedido salvo na timeline. No chat do Claude, diga: "atende os pedidos do estúdio".');
+  };
+  // ---------- estilos salvos ----------
+  useEffect(() => {
+    fetch('/api/estilos')
+      .then((r) => r.json())
+      .then((r) => setEstilos(r.estilos || []))
+      .catch(() => {});
+  }, []);
+  const salvarEstilo = async (e, apagar = false) => {
+    const lista = [...estilos.filter((x) => !(x.nome === e.nome && x.tipo === e.tipo)), ...(apagar ? [] : [e])];
+    setEstilos(lista);
+    await fetch('/api/estilos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lista) }).catch(() => {});
+    if (!apagar) avisar(`Estilo "${e.nome}" salvo (vale para todos os vídeos).`);
+  };
+  // ---------- versões ----------
+  const abrirVersoes = async () => {
+    setVersoes({ carregando: true, lista: [] });
+    const r = await (await fetch(`/api/versoes?video=${encodeURIComponent(video)}`)).json();
+    setVersoes({ lista: r.versoes || [] });
+  };
+  const restaurar = async (indice) => {
+    try {
+      await acao({ acao: 'restaurar', indice });
+      setVersoes(null);
+      avisar('Versão restaurada (Ctrl+Z volta).');
+    } catch (e) {
+      avisar(e.message);
+    }
+  };
+  // ---------- transições (arrastadas para um clipe) ----------
+  const aplicarTransicao = (id, tipo, lado) => {
+    const p = projetoRef.current;
+    const c = p.clipes.find((x) => x.id === id);
+    if (!c) return;
+    if (lado === 'entrada') {
+      editar(c.id, { props: { transEntrada: tipo } }, { imediato: true });
+      const ant = p.clipes.find((o) => o.trilha === c.trilha && o.id !== c.id && Math.abs(o.inicio + o.duracao - c.inicio) < 0.06);
+      if (ant) editar(ant.id, { props: { transSaida: tipo } }, { imediato: true });
+    } else {
+      editar(c.id, { props: { transSaida: tipo } }, { imediato: true });
+      const prox = p.clipes.find((o) => o.trilha === c.trilha && o.id !== c.id && Math.abs(c.inicio + c.duracao - o.inicio) < 0.06);
+      if (prox) editar(prox.id, { props: { transEntrada: tipo } }, { imediato: true });
+    }
+    avisar(`Transição "${tipo}" aplicada.`);
+  };
+  // ---------- arquivos soltos do computador ----------
+  const soltarArquivos = async (e) => {
+    const fs = [...(e.dataTransfer?.files || [])];
+    if (!fs.length) return;
+    e.preventDefault();
+    const tl = document.querySelector('.timeline .regua')?.getBoundingClientRect();
+    const naTimeline = e.target.closest?.('.timeline');
+    const naTela = e.target.closest?.('.palco');
+    for (const f of fs) {
+      const nome = await enviarMidia(f);
+      if (!nome || !(naTimeline || naTela)) continue;
+      const t = naTimeline && tl ? limitar(((e.clientX - tl.left) / tl.width) * projetoRef.current.duracao, 0, projetoRef.current.duracao) : undefined;
+      const ext = nome.slice(nome.lastIndexOf('.')).toLowerCase();
+      const chave = EXT_AUDIO.includes(ext) ? `som:${nome}` : EXT_IMAGEM.includes(ext) ? `img:${nome}` : EXT_MODELO.includes(ext) ? `glb:${nome}` : null;
+      if (chave) await adicionarAsset(chave, t);
+    }
+  };
+
   // ---------- ferramentas de edição (como num editor de vídeo) ----------
   const agora = () => (playerRef.current?.getCurrentFrame() ?? 0) / projetoRef.current.fps;
   const dentro = (c, t) => t > c.inicio + 0.05 && t < c.inicio + c.duracao - 0.05;
@@ -935,6 +1143,12 @@ export default function Editor({ video, voltar, ativo }) {
     }
   };
   const salvarMeta = async (m) => {
+    // marcadores, trilhas e comentários aparecem na hora (o servidor confirma depois)
+    const local = Object.fromEntries(Object.entries(m).filter(([k]) => ['marcadores', 'trilhasEstado', 'comentarios'].includes(k)));
+    if (Object.keys(local).length) {
+      ultimaEdicaoLocal.current = Date.now();
+      setProjeto((p) => ({ ...p, ...local }));
+    }
     try {
       await acao({ acao: 'meta', ...m });
     } catch (e) {
@@ -967,15 +1181,55 @@ export default function Editor({ video, voltar, ativo }) {
       }
       if (emCampo || modoReplay.current) return;
       const sel = selecionadoRef.current && projetoRef.current?.clipes.find((c) => c.id === selecionadoRef.current);
+      const k = e.key.toLowerCase();
+      const fps = projetoRef.current?.fps || 30;
       if (e.code === 'Space') {
         e.preventDefault();
+        setTaxa(1);
         playerRef.current?.toggle();
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
         e.preventDefault();
-        remover(sel.id);
-      } else if (ctrl && e.key.toLowerCase() === 'd' && sel) {
+        removerSel();
+      } else if (ctrl && k === 'd' && sel) {
         e.preventDefault();
-        duplicar(sel);
+        duplicarSel();
+      } else if (ctrl && k === 'a') {
+        e.preventDefault();
+        selecionarLista(projetoRef.current.clipes.filter((c) => !trilhaTravada(c.trilha)).map((c) => c.id));
+      } else if (ctrl && k === 'c' && sel) {
+        e.preventDefault();
+        copiar();
+      } else if (ctrl && k === 'x' && sel) {
+        e.preventDefault();
+        copiar(true);
+      } else if (ctrl && k === 'v') {
+        e.preventDefault();
+        if (e.shiftKey || e.altKey) colarEstilo();
+        else colar();
+      } else if (ctrl && k === 'g') {
+        e.preventDefault();
+        agrupar(e.shiftKey);
+      } else if (!ctrl && k === 'm') alternarMarcador();
+      else if (!ctrl && k === 'c' && e.shiftKey) comentar();
+      else if (!ctrl && k === 'k') {
+        playerRef.current?.pause();
+        setTaxa(1);
+      } else if (!ctrl && (k === 'l' || k === 'j')) {
+        const pra = k === 'l' ? 1 : -1;
+        setTaxa((t) => {
+          const n = Math.sign(t) === pra && playerRef.current?.isPlaying() ? Math.min(4, Math.abs(t) * 2) * pra : pra;
+          return n;
+        });
+        playerRef.current?.play();
+      } else if (!ctrl && (e.key === ',' || e.key === '.')) {
+        const atual = playerRef.current?.getCurrentFrame() ?? 0;
+        irPara((atual + (e.key === ',' ? -1 : 1)) / fps);
+      } else if (!ctrl && (e.key === '[' || e.key === ']')) {
+        // pula para o marcador anterior / próximo
+        const t = agora();
+        const ms = (projetoRef.current?.marcadores || []).map((m) => m.t);
+        const alvo = e.key === ']' ? ms.find((x) => x > t + 0.02) : [...ms].reverse().find((x) => x < t - 0.02);
+        if (alvo != null) irPara(alvo);
       } else if (sel && ((ctrl && e.key.toLowerCase() === 'b') || (!ctrl && e.key.toLowerCase() === 's'))) {
         e.preventDefault();
         dividir(sel);
@@ -990,10 +1244,14 @@ export default function Editor({ video, voltar, ativo }) {
           const d = e.shiftKey ? 5 : 0.5;
           const dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0;
           const dy = e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0;
-          const props = {};
-          if (modo === 'xy') props.x = +limitar((sel.props.x ?? 50) + dx, -20, 120).toFixed(1);
-          props.y = +limitar((sel.props.y ?? (sel.tipo === 'legenda' ? 88 : 50)) + dy, -20, 120).toFixed(1);
-          editar(sel.id, { props });
+          for (const c of clipesSel()) {
+            const md = ARRASTAVEL[c.tipo];
+            if (!md || trilhaTravada(c.trilha)) continue;
+            const props = {};
+            if (md === 'xy') props.x = +limitar((c.props.x ?? 50) + dx, -20, 120).toFixed(1);
+            props.y = +limitar((c.props.y ?? (c.tipo === 'legenda' ? 88 : 50)) + dy, -20, 120).toFixed(1);
+            editar(c.id, { props });
+          }
         } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           const p = projetoRef.current;
           const passo = e.shiftKey ? p.fps : 1;
@@ -1041,8 +1299,39 @@ export default function Editor({ video, voltar, ativo }) {
     return { x: r.right - 20, y: r.top + 20 };
   };
 
+  const sel1 = selecionado && projeto.clipes.find((c) => c.id === selecionado);
+  const itensMenu = menuCtx
+    ? menuCtx.id
+      ? [
+          ['Pedir ao agente…', 'pedir', () => setPedido({ clipe: sel1, para: 'Revisor', texto: '' })],
+          null,
+          ['Copiar', 'duplicar', () => copiar(), 'Ctrl+C'],
+          ['Recortar', 'dividir', () => copiar(true), 'Ctrl+X'],
+          ['Colar', 'colar', colar, 'Ctrl+V'],
+          ['Colar estilo', 'estilo', colarEstilo, 'Ctrl+Shift+V'],
+          null,
+          ['Dividir na agulha', 'dividir', () => sel1 && dividir(sel1), 'S'],
+          ['Duplicar', 'duplicar', duplicarSel, 'Ctrl+D'],
+          selecao.length > 1 ? ['Agrupar', 'agrupar', () => agrupar(), 'Ctrl+G'] : null,
+          sel1?.grupo ? ['Desagrupar', 'desagrupar', () => agrupar(true), 'Ctrl+Shift+G'] : null,
+          ['Comentar aqui', 'comentar', () => comentar(), 'Shift+C'],
+          null,
+          ['Excluir', 'apagar', removerSel, 'Delete'],
+        ]
+      : [
+          ['Colar', 'colar', colar, 'Ctrl+V'],
+          ['Marcador aqui', 'marcador', () => alternarMarcador(), 'M'],
+          ['Comentar aqui', 'comentar', () => comentar(), 'Shift+C'],
+          ['Pedir ao agente…', 'pedir', () => setPedido({ clipe: null, para: '', texto: '' })],
+        ]
+    : [];
+
   return (
-    <div className="app">
+    <div
+      className="app"
+      onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+      onDrop={(e) => e.dataTransfer.files?.length && soltarArquivos(e)}
+    >
       <header className="topo">
         <button className="botao voltar" onClick={voltar} title="Todos os vídeos">
           <Ic n="voltar" /> Vídeos
@@ -1237,6 +1526,7 @@ export default function Editor({ video, voltar, ativo }) {
                 clickToPlay={false}
                 doubleClickToFullscreen={false}
                 spaceKeyToPlayOrPause={false}
+                playbackRate={taxa}
                 acknowledgeRemotionLicense
               />
               {replay.ativo && (
@@ -1276,6 +1566,7 @@ export default function Editor({ video, voltar, ativo }) {
               {tempoVideo(segAtual)} <em>/ {tempoVideo(D)}</em>
             </span>
             <span className="frame">frame {frame}</span>
+            {taxa !== 1 && <span className="taxa">{taxa > 0 ? '▶' : '◀'} {Math.abs(taxa)}×</span>}
             <button className={`botao-codigo ${mostrarCodigo ? 'on' : ''}`} onClick={() => setMostrarCodigo((v) => !v)} title="Mostrar o vídeo como código">
               <Ic n="codigo" /> Código
             </button>
@@ -1283,16 +1574,19 @@ export default function Editor({ video, voltar, ativo }) {
         </section>
 
         <aside className="painel direita">
-          <div className="bloco registro">
+          <div className={`bloco registro ${registroMin ? 'minimizado' : ''}`}>
             <div className="abas">
-              <button className={aba === 'registro' ? 'on' : ''} onClick={() => setAba('registro')}>
+              <button className={aba === 'registro' ? 'on' : ''} onClick={() => (setAba('registro'), setRegistroMin(false))}>
                 Registro <span className="cont">{log.length}</span>
               </button>
-              <button className={aba === 'atividade' ? 'on' : ''} onClick={() => setAba('atividade')}>
+              <button className={aba === 'atividade' ? 'on' : ''} onClick={() => (setAba('atividade'), setRegistroMin(false))}>
                 Atividade
               </button>
+              <button className="minimizar" onClick={() => setRegistroMin((m) => !m)} title={registroMin ? 'Mostrar o registro' : 'Minimizar o registro (mais espaço para as propriedades)'}>
+                <Ic n="abrir_menu" tam={14} style={{ transform: registroMin ? 'rotate(180deg)' : 'none' }} />
+              </button>
             </div>
-            {aba === 'registro' ? <Registro log={log} agentes={agentes} /> : <Atividade log={log} agentes={agentes} />}
+            {!registroMin && (aba === 'registro' ? <Registro log={log} agentes={agentes} /> : <Atividade log={log} agentes={agentes} />)}
           </div>
           <div className="bloco props">
             <h3>{selecionado ? 'Propriedades · selecionado' : 'Propriedades'}</h3>
@@ -1300,10 +1594,15 @@ export default function Editor({ video, voltar, ativo }) {
               clipe={clipeInspetor}
               D={D}
               midia={midia}
-              editar={editar}
-              remover={remover}
-              duplicar={duplicar}
+              editar={editarSel}
+              remover={(id) => (selecaoRef.current.length > 1 ? removerSel() : remover(id))}
+              duplicar={() => duplicarSel()}
               irPara={irPara}
+              tempo={segAtual}
+              nSel={selecao.length}
+              estilos={estilos}
+              salvarEstilo={salvarEstilo}
+              pedir={(c) => setPedido({ clipe: c, para: 'Revisor', texto: '' })}
               ultimaMudanca={clipeInspetor && mudancas[clipeInspetor.id]}
               projeto={projeto}
               agentes={agentes}
@@ -1314,6 +1613,21 @@ export default function Editor({ video, voltar, ativo }) {
       </main>
 
       <Timeline
+        selecao={selecao}
+        selecionarLista={selecionarLista}
+        abrirMenu={(e, id) => {
+          e.preventDefault();
+          if (id && !selecaoRef.current.includes(id)) setSelecionado(id);
+          setMenuCtx({ x: e.clientX, y: e.clientY, id });
+        }}
+        alternarMarcador={alternarMarcador}
+        removerMarcador={removerMarcador}
+        estadoTrilha={estadoTrilha}
+        comentar={comentar}
+        salvarComentarios={salvarComentarios}
+        aplicarTransicao={aplicarTransicao}
+        abrirVersoes={abrirVersoes}
+        agrupar={agrupar}
         dividir={dividir}
         aparar={aparar}
         duplicar={duplicar}
@@ -1343,6 +1657,12 @@ export default function Editor({ video, voltar, ativo }) {
       <Selecao
         telaRef={telaRef}
         projeto={projeto}
+        selecao={selecao}
+        abrirMenu={(e, id) => {
+          e.preventDefault();
+          if (id && !selecaoRef.current.includes(id)) setSelecionado(id);
+          setMenuCtx({ x: e.clientX, y: e.clientY, id });
+        }}
         selecionado={selecionado}
         selecionar={setSelecionado}
         destaques={destaques}
@@ -1448,6 +1768,89 @@ export default function Editor({ video, voltar, ativo }) {
               <button className="botao" onClick={() => setPainelExport(false)}>
                 {exportando ? 'Esconder' : 'Fechar'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {menuCtx && (
+        <>
+          <div className="menu-fundo" onPointerDown={() => setMenuCtx(null)} onContextMenu={(e) => (e.preventDefault(), setMenuCtx(null))} />
+          <div className="menu-pop menu-ctx" style={{ left: Math.min(menuCtx.x, window.innerWidth - 230), top: Math.min(menuCtx.y, window.innerHeight - 40 - itensMenu.length * 30) }}>
+            {itensMenu.map((it, i) =>
+              it === null ? (
+                <hr key={i} />
+              ) : (
+                it && (
+                  <button key={it[0]} onClick={() => (setMenuCtx(null), it[2]())}>
+                    <Ic n={it[1]} /> {it[0]}
+                    {it[3] && <kbd>{it[3]}</kbd>}
+                  </button>
+                )
+              ),
+            )}
+          </div>
+        </>
+      )}
+
+      {pedido && (
+        <div className="modal-fundo" onPointerDown={(e) => e.target === e.currentTarget && setPedido(null)}>
+          <div className="modal modal-pedido">
+            <h2>Pedir ao agente</h2>
+            <p className="modal-sub">{pedido.clipe ? `Sobre o clipe ${pedido.clipe.id} · "${pedido.clipe.nome}"` : `Sobre o vídeo, em ${t1(segAtual)}`}</p>
+            <label className="campo-prop">
+              <span>Para</span>
+              <select value={pedido.para} onChange={(e) => setPedido({ ...pedido, para: e.target.value })}>
+                <option value="">qualquer agente</option>
+                {['Revisor', 'Arte', 'Roteirista', 'Animador', 'Sonoplasta', 'Locutor'].map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </label>
+            <textarea autoFocus rows={4} placeholder="ex.: deixe este texto mais curto e com mais destaque" value={pedido.texto} onChange={(e) => setPedido({ ...pedido, texto: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && enviarPedido()} />
+            <p className="dica">O pedido fica marcado na timeline. Depois diga ao Claude, no chat: “atende os pedidos do estúdio”.</p>
+            <div className="modal-acoes">
+              <button className="botao primario" onClick={enviarPedido} disabled={!pedido.texto.trim()}>
+                <Ic n="pedir" /> Salvar pedido
+              </button>
+              <button className="botao" onClick={() => setPedido(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {versoes && (
+        <div className="modal-fundo" onPointerDown={(e) => e.target === e.currentTarget && setVersoes(null)}>
+          <div className="modal modal-versoes">
+            <h2>Versões</h2>
+            <p className="modal-sub">Cada edição guarda a versão anterior (desta sessão do estúdio). Clique para voltar a ela.</p>
+            {versoes.carregando && <p className="vazio">Carregando…</p>}
+            {!versoes.carregando && !versoes.lista.length && <p className="vazio">Nenhuma versão anterior ainda.</p>}
+            <div className="grade-versoes">
+              {versoes.lista.map((v) => (
+                <button key={v.indice} className="versao" onClick={() => restaurar(v.indice)} title="Voltar a esta versão">
+                  <div className="versao-mini" style={{ aspectRatio: `${v.projeto.largura} / ${v.projeto.altura}` }}>
+                    <Thumbnail
+                      component={Video}
+                      inputProps={{ projeto: v.projeto, midiaBase: baseMidia(video), semAudio: true, miniatura: true }}
+                      compositionWidth={v.projeto.largura}
+                      compositionHeight={v.projeto.altura}
+                      frameToDisplay={Math.min(Math.round(segAtual * v.projeto.fps), Math.round(v.projeto.duracao * v.projeto.fps) - 1)}
+                      durationInFrames={Math.max(1, Math.round(v.projeto.duracao * v.projeto.fps))}
+                      fps={v.projeto.fps}
+                      style={{ width: '100%', height: '100%' }}
+                      acknowledgeRemotionLicense
+                    />
+                  </div>
+                  <span className="versao-info">
+                    <b style={{ color: agentes[v.por]?.cor }}>{v.por || '—'}</b> {v.acao || ''}
+                    <em>{v.ts ? new Date(v.ts).toLocaleTimeString('pt-BR', { hour12: false }) : ''} · {v.clipes} clipes</em>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="modal-acoes">
+              <button className="botao" onClick={() => setVersoes(null)}>Fechar</button>
             </div>
           </div>
         </div>

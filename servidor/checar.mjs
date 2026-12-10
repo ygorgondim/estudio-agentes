@@ -123,6 +123,10 @@ export function checar(projeto, midia = []) {
   for (const c of visiveis) {
     const arq = c.props?.arquivo || c.props?.imagem;
     if (arq && !midia.includes(arq)) out.push(`${rot(c)}: o arquivo "${arq}" não está na mídia do vídeo`);
+    for (const k of ['topo', 'queixo', 'boca']) {
+      const peca = c.props?.cabeca?.[k];
+      if (peca && !midia.includes(peca)) out.push(`${rot(c)}: a peça da cabeça "${peca}" não está na mídia do vídeo`);
+    }
   }
   const sons = visiveis.filter((c) => c.tipo === 'audio');
   for (let i = 0; i < sons.length; i++)

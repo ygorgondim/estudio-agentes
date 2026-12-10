@@ -58,6 +58,11 @@ no navegador embutido; fora dele, `node "<PASTA>/iniciar.mjs"`.
   Quem gera é o Diretor, com as ferramentas do ElevenLabs desta sessão: gere, salve o arquivo,
   traga com `midia` e só então chame o Locutor/Sonoplasta. Gerar gasta créditos do usuário.
 
+- **Pedidos do estúdio** ("atende os pedidos", "vê o que eu marquei"): rode `ver Diretor`; a seção
+  📝 lista os pedidos e comentários que o usuário deixou na timeline (clipe, tempo, para quem). Atenda
+  cada um como o agente pedido e rode `node agente.mjs <Agente> resolver '{"id":"…","resposta":"…"}'`.
+  Respeite as trilhas 🔒 travadas e use os marcadores para alinhar cortes.
+
 Só pergunte algo se faltar uma informação essencial (ex.: o nome da marca). Senão, decida.
 
 ### 3. Escrever o roteiro

@@ -38,10 +38,11 @@ que você não passar.
 | `desenhar` (SVG) | `{"nome":"Logo","tipo":"svg","caminho":"C:/…/logo.svg","partes":["forma","olhos"]}` | igual, para uma imagem SVG que você está escrevendo: o estúdio vigia o arquivo em `caminho` e, a cada salvamento, desenha na prancheta só os traços novos. Depois traga o SVG pronto com `midia` |
 | `olhar` | `{"id":"tx3"}` ou `{"tempo":4.5}` | leva o cursor até um clipe ou momento, sem mudar nada |
 | `adicionar` | `{"trilha","inicio","duracao","nome","props"}` | cria um clipe; devolve o `id` |
-| `alterar` | `{"id", "inicio"?, "duracao"?, "nome"?, "props"?}` | muda um clipe (props são mescladas; `null` apaga uma prop) |
+| `alterar` | `{"id", "inicio"?, "duracao"?, "nome"?, "props"?, "grupo"?}` | muda um clipe (props são mescladas; `null` apaga uma prop; `grupo` junta clipes que andam juntos no editor) |
 | `remover` | `{"id"}` | apaga um clipe |
 | `legendar` | veja **Legendas automáticas** | cria as legendas do vídeo inteiro de uma vez |
-| `meta` | `{"titulo"?, "duracao"?, "formato"?, "kit"?}` | título, duração (s), formato e kit do vídeo |
+| `meta` | `{"titulo"?, "duracao"?, "formato"?, "kit"?, "marcadores"?}` | título, duração (s), formato e kit do vídeo; `marcadores` = `[{"t":2.5,"nome":"batida"}]` (a lista inteira) |
+| `resolver` | `{"id","resposta"?}` | marca como atendido um pedido/comentário do usuário (os abertos aparecem no `ver`) |
 | `desfazer` / `refazer` | `{}` | desfaz / refaz a última mudança no vídeo |
 | `sair` | `{"mensagem":"..."}` | marca você como concluído |
 
@@ -108,7 +109,15 @@ objetos3d, camera), formas, personagens, texto, graficos, legendas, efeitos.
 - **fundo**: `cor`, `cor2` (gradiente), `angulo` (graus), `brilho` (true/false), `imagem` (arquivo da mídia do vídeo)
 - **formas**: `forma` (`circulo` | `retangulo` | `pilula`), `cor`, `x`, `y`, `largura`, `altura`,
   `rotacao`, `opacidade` (0–1), `borda` (px: só contorno), `raio`, `animacao`
-- **personagens**: `emoji` (um emoji) ou `imagem` (arquivo de mídia), `tamanho`, `x`, `y`, `animacao`
+- **personagens**: `emoji` (um emoji) ou `imagem` (arquivo de mídia), `tamanho`, `x`, `y`, `animacao`.
+  Extras: `balanco` (graus do balanço, padrão 3; 0 parado), `espelhar` (true), `contorno` (px de borda de
+  papel recortado em volta), `corte` (true: some seco no fim, sem fade; para trocar de pose sem piscar).
+  **Personagem que fala** (boneco de recorte com boca): `imagem` é o corpo e `cabeca` =
+  `{"topo","queixo","boca","x","y","largura","giro","abre"}` (três imagens da mídia com a mesma tela, já
+  alinhadas; `x`/`y` = centro da cabeça em % da LARGURA do corpo; `largura` em % do corpo; `abre` = quanto o
+  queixo desce, em % da largura da cabeça). `fala` = `{"desde","fps","niveis"}`: `desde` é o tempo do vídeo
+  (s) do 1º nível e `niveis` uma string de dígitos 0–9 (boca fechada → aberta), `fps` por segundo; a boca
+  anda a 12 quadros/s (`passo`). Os níveis saem da narração (volume da voz por amostra).
 - **texto**: `texto` (`\n` quebra linha), `cor`, `tamanho`, `peso` (400–900), `x`, `y`,
   `largura`, `alinhamento`, `animacao`, `fundo` (cor de tarja), `fonte` (Google Fonts, ex.
   `"Anton"`), `maiusculas`, `contorno` (cor), `corDestaque`, `corAlerta`, `destaque` (`{"palavra":"...","cor":"#..."}`).
@@ -132,6 +141,20 @@ objetos3d, camera), formas, personagens, texto, graficos, legendas, efeitos.
 
 `animacao` (entrada): `fade`, `subir`, `descer`, `pop`, `deslizar`, `flutuar`, `girar`,
 `digitar` (só texto), `nenhuma`. Todo clipe some com um fade curto no fim.
+
+**Em qualquer clipe visual:** `rotacao` (graus), `escala` (1 = normal), `opacidade` (0–1);
+`transEntrada` / `transSaida` (`fade`, `deslizar`, `subir`, `zoom`, `flash`, `glitch`, `desfoque`) e
+`transDur` (s, padrão 0.5). Para trocar de cena com transição, ponha a mesma em `transSaida` de um
+clipe e `transEntrada` do seguinte.
+
+**Keyframes:** `chaves` anima qualquer prop numérica ou de cor ao longo do clipe:
+`"chaves":{"x":[{"t":0,"v":20},{"t":2,"v":80,"curva":"suave"}]}` (`t` em s desde o início
+do clipe; a `curva` vale do keyframe até o próximo: `linear`, `suave`, `entrada`, `saida`, `elastico`,
+`salto`, `degrau`). Vale também para props de objetos 3D e câmera (`x`, `z`, `rotacao`…).
+
+**O que o usuário marca no editor** (aparece no `ver`): trilhas travadas (🔒, não mexa: a ação dá
+erro), marcadores (batidas, trocas de cena: alinhe os cortes neles) e pedidos/comentários presos a
+um clipe ou tempo. Atenda cada pedido e rode `resolver` com uma resposta curta.
 
 **Marcação nos textos e legendas:** `*palavra*` sai na `corDestaque` e `!palavra!` na
 `corAlerta`. Vale para várias palavras e pontuação dentro: `*SÓ HOJE!*`, `!CUIDADO.!`.

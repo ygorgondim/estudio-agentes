@@ -49,6 +49,20 @@ import {
   Upload,
   Wallpaper,
   X,
+  Lock,
+  LockOpen,
+  Volume2,
+  VolumeX,
+  Bookmark,
+  MessageSquarePlus,
+  GitCommitVertical,
+  Group,
+  Ungroup,
+  ClipboardPaste,
+  Paintbrush,
+  Blend,
+  RotateCw,
+  Send,
 } from 'lucide-react';
 
 export const ICONES = {
@@ -101,6 +115,20 @@ export const ICONES = {
   legendas: Captions,
   efeitos: Sparkles,
   audio: Music,
+  travar: Lock,
+  destravar: LockOpen,
+  som: Volume2,
+  mudo: VolumeX,
+  marcador: Bookmark,
+  comentar: MessageSquarePlus,
+  versoes: GitCommitVertical,
+  agrupar: Group,
+  desagrupar: Ungroup,
+  colar: ClipboardPaste,
+  estilo: Paintbrush,
+  transicao: Blend,
+  girar: RotateCw,
+  pedir: Send,
 };
 
 export function Ic({ n, tam = 14, className = '', ...resto }) {

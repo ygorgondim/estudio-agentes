@@ -7,10 +7,15 @@ import { limitar } from './util.js';
 const TAMANHO = { texto: ['tamanho'], legenda: ['tamanho'], emoji: ['tamanho'], forma: ['largura', 'altura'] };
 const TELA_CHEIA = ['fundo', 'efeito'];
 
-export default function Selecao({ telaRef, projeto, selecionado, selecionar, destaques, editarLocal, editar, interagiu, arrastandoRef }) {
+const GIRA = ['texto', 'emoji', 'forma', 'grafico'];
+
+export default function Selecao({ telaRef, projeto, selecao = [], abrirMenu, selecionado, selecionar, destaques, editarLocal, editar, interagiu, arrastandoRef }) {
   const [caixas, setCaixas] = useState([]);
   const [hover, setHover] = useState(null);
-  const [guias, setGuias] = useState({ v: false, h: false });
+  const [guias, setGuias] = useState({ xs: [], ys: [] }); // em % da tela
+  const selecaoRef = useRef(selecao);
+  selecaoRef.current = selecao;
+  const travada = (c) => !!projetoRef.current.trilhasEstado?.[c.trilha]?.travada;
   const projetoRef = useRef(projeto);
   projetoRef.current = projeto;
   const ultimo = useRef('');
@@ -27,6 +32,7 @@ export default function Selecao({ telaRef, projeto, selecionado, selecionar, des
         const alvos = [];
         if (hover && hover !== selecionado) alvos.push({ id: hover, tipo: 'hover' });
         for (const [id, d] of Object.entries(destaques)) alvos.push({ id, tipo: 'agente', cor: d.cor, rotulo: d.nome });
+        for (const id of selecao) if (id !== selecionado) alvos.push({ id, tipo: 'sel2' });
         if (selecionado) alvos.push({ id: selecionado, tipo: 'sel' });
         const out = [];
         for (const a of alvos) {
@@ -53,7 +59,7 @@ export default function Selecao({ telaRef, projeto, selecionado, selecionar, des
     };
     loop();
     return () => cancelAnimationFrame(raf);
-  }, [selecionado, hover, destaques, telaRef]);
+  }, [selecionado, selecao, hover, destaques, telaRef]);
 
   // Clique, arrasto e passagem do mouse na prévia
   useEffect(() => {
@@ -66,11 +72,17 @@ export default function Selecao({ telaRef, projeto, selecionado, selecionar, des
       e.preventDefault();
       e.stopPropagation();
       interagiu();
-      const el = alvo(e);
-      if (!el) return selecionar(null);
+      // elementos de trilhas travadas não pegam clique (deixa passar para o de baixo)
+      const els = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest?.('[data-clipe]')).filter(Boolean);
+      const el = els.find((x) => {
+        const cc = clipeDe(x.dataset.clipe);
+        return cc && !travada(cc);
+      });
+      if (!el) return e.shiftKey || e.ctrlKey ? undefined : selecionar(null);
       const c = clipeDe(el.dataset.clipe);
       if (!c) return;
-      selecionar(c.id);
+      if (e.shiftKey || e.ctrlKey || e.metaKey) return selecionar(c.id, { somar: true });
+      selecionar(c.id, { manter: true });
       const modo = ARRASTAVEL[c.tipo];
       if (!modo) return;
       const r = tela.getBoundingClientRect();
@@ -78,29 +90,62 @@ export default function Selecao({ telaRef, projeto, selecionado, selecionar, des
       const sy = e.clientY;
       const x0 = c.props.x ?? 50;
       const y0 = c.props.y ?? (c.tipo === 'legenda' ? 88 : 50);
-      let final = null;
+      // os outros selecionados andam junto
+      const ids = selecaoRef.current.includes(c.id) ? selecaoRef.current : [c.id];
+      const grupo = ids
+        .map(clipeDe)
+        .filter((o) => o && ARRASTAVEL[o.tipo] && !travada(o))
+        .map((o) => ({ o, x: o.props.x ?? 50, y: o.props.y ?? (o.tipo === 'legenda' ? 88 : 50), md: ARRASTAVEL[o.tipo] }));
+      // guias inteligentes: centro e bordas da tela + centro e bordas dos outros elementos visíveis
+      const meuEl = tela.querySelector(`[data-clipe="${c.id}"]`)?.getBoundingClientRect();
+      const meio = meuEl ? { w: (meuEl.width / r.width) * 100, h: (meuEl.height / r.height) * 100 } : { w: 0, h: 0 };
+      const alvosX = [50, 5, 95];
+      const alvosY = [50, 5, 95];
+      for (const o of tela.querySelectorAll('[data-clipe]')) {
+        const id = o.dataset.clipe;
+        if (ids.includes(id)) continue;
+        const oc = clipeDe(id);
+        if (!oc || !ARRASTAVEL[oc.tipo]) continue;
+        const b = o.getBoundingClientRect();
+        const cx = ((b.left + b.width / 2 - r.left) / r.width) * 100;
+        const cy = ((b.top + b.height / 2 - r.top) / r.height) * 100;
+        alvosX.push(cx, ((b.left - r.left) / r.width) * 100 + meio.w / 2, ((b.right - r.left) / r.width) * 100 - meio.w / 2);
+        alvosY.push(cy, ((b.top - r.top) / r.height) * 100 + meio.h / 2, ((b.bottom - r.top) / r.height) * 100 - meio.h / 2);
+      }
+      const grudar = (v, lista) => {
+        let melhor = null;
+        for (const a of lista) if (Math.abs(a - v) < 1.0 && (melhor === null || Math.abs(a - v) < Math.abs(melhor - v))) melhor = a;
+        return melhor;
+      };
+      let finais = {};
       arrastandoRef.current = c.id;
       document.body.classList.add('arrastando-elemento');
       const mover = (ev) => {
         let nx = x0 + ((ev.clientX - sx) / r.width) * 100;
         let ny = y0 + ((ev.clientY - sy) / r.height) * 100;
-        const v = modo === 'xy' && Math.abs(nx - 50) < 1.2;
-        const h = Math.abs(ny - 50) < 1.2;
-        if (v) nx = 50;
-        if (h) ny = 50;
-        setGuias({ v, h });
-        nx = +limitar(nx, -20, 120).toFixed(1);
-        ny = +limitar(ny, -20, 120).toFixed(1);
-        final = modo === 'xy' ? { x: nx, y: ny } : { y: ny };
-        editarLocal(c.id, { props: final });
+        const gx = ev.altKey || modo !== 'xy' ? null : grudar(nx, alvosX);
+        const gy = ev.altKey ? null : grudar(ny, alvosY);
+        if (gx !== null) nx = gx;
+        if (gy !== null) ny = gy;
+        setGuias({ xs: gx !== null ? [gx] : [], ys: gy !== null ? [gy] : [] });
+        const dx = nx - x0;
+        const dy = ny - y0;
+        finais = {};
+        for (const g of grupo) {
+          const px = +limitar(g.x + dx, -20, 120).toFixed(1);
+          const py = +limitar(g.y + dy, -20, 120).toFixed(1);
+          finais[g.o.id] = g.md === 'xy' ? { x: px, y: py } : { y: py };
+          editarLocal(g.o.id, { props: finais[g.o.id] });
+        }
       };
       const soltar = () => {
         window.removeEventListener('pointermove', mover);
         window.removeEventListener('pointerup', soltar);
         document.body.classList.remove('arrastando-elemento');
         arrastandoRef.current = null;
-        setGuias({ v: false, h: false });
-        if (final) editar(c.id, { props: final }, { imediato: true });
+        setGuias({ xs: [], ys: [] });
+        for (const [id, props] of Object.entries(finais)) editar(id, { props }, { imediato: true });
+        if (!Object.keys(finais).length && selecaoRef.current.length > 1 && !c.grupo) selecionar(c.id);
       };
       window.addEventListener('pointermove', mover);
       window.addEventListener('pointerup', soltar);
@@ -123,14 +168,50 @@ export default function Selecao({ telaRef, projeto, selecionado, selecionar, des
     tela.addEventListener('pointerdown', down, true);
     tela.addEventListener('pointermove', move);
     tela.addEventListener('pointerleave', sair);
+    const ctx = (e) => {
+      const el = alvo(e);
+      abrirMenu?.(e, el?.dataset.clipe || null);
+    };
     tela.addEventListener('dblclick', dbl);
+    tela.addEventListener('contextmenu', ctx);
     return () => {
+      tela.removeEventListener('contextmenu', ctx);
       tela.removeEventListener('pointerdown', down, true);
       tela.removeEventListener('pointermove', move);
       tela.removeEventListener('pointerleave', sair);
       tela.removeEventListener('dblclick', dbl);
     };
-  }, [telaRef, selecionar, editarLocal, editar, interagiu, arrastandoRef]);
+  }, [telaRef, selecionar, editarLocal, editar, interagiu, arrastandoRef, abrirMenu]);
+
+  // Girar pela alça de cima (Shift: de 15 em 15 graus)
+  const girar = (e, cx) => {
+    e.preventDefault();
+    e.stopPropagation();
+    interagiu();
+    const c = clipeDe(cx.id);
+    if (!c) return;
+    const centro = { x: cx.x + cx.w / 2, y: cx.y + cx.h / 2 };
+    const a0 = Math.atan2(e.clientY - centro.y, e.clientX - centro.x);
+    const r0 = c.props.rotacao || 0;
+    let final = null;
+    arrastandoRef.current = c.id;
+    const mover = (ev) => {
+      let r = r0 + ((Math.atan2(ev.clientY - centro.y, ev.clientX - centro.x) - a0) * 180) / Math.PI;
+      r = ((r + 540) % 360) - 180;
+      r = ev.shiftKey ? Math.round(r / 15) * 15 : Math.round(r);
+      if (Math.abs(r) < 3) r = 0;
+      final = { rotacao: r };
+      editarLocal(c.id, { props: final });
+    };
+    const soltar = () => {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+      arrastandoRef.current = null;
+      if (final) editar(c.id, { props: final }, { imediato: true });
+    };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+  };
 
   // Redimensionar pelas alças
   const redimensionar = (e, cx) => {
@@ -163,8 +244,8 @@ export default function Selecao({ telaRef, projeto, selecionado, selecionar, des
   const tr = telaRef.current?.getBoundingClientRect();
   return (
     <div className="camada-selecao">
-      {tr && guias.v && <div className="guia guia-v" style={{ left: tr.left + tr.width / 2, top: tr.top, height: tr.height }} />}
-      {tr && guias.h && <div className="guia guia-h" style={{ top: tr.top + tr.height / 2, left: tr.left, width: tr.width }} />}
+      {tr && guias.xs.map((x) => <div key={`x${x}`} className="guia guia-v" style={{ left: tr.left + (x / 100) * tr.width, top: tr.top, height: tr.height }} />)}
+      {tr && guias.ys.map((y) => <div key={`y${y}`} className="guia guia-h" style={{ top: tr.top + (y / 100) * tr.height, left: tr.left, width: tr.width }} />)}
       {caixas.map((cx) => (
         <div
           key={`${cx.tipo}-${cx.id}`}
@@ -180,6 +261,7 @@ export default function Selecao({ telaRef, projeto, selecionado, selecionar, des
             <>
               <span className="caixa-rotulo sel">{cx.nome}</span>
               {TAMANHO[cx.tipoClipe] && ['no', 'ne', 'so', 'se'].map((p) => <span key={p} className={`alca alca-${p}`} onPointerDown={(e) => redimensionar(e, cx)} />)}
+              {GIRA.includes(cx.tipoClipe) && <span className="alca-girar" title="Girar (Shift: 15°)" onPointerDown={(e) => girar(e, cx)} />}
             </>
           )}
         </div>

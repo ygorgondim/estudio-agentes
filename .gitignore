@@ -14,3 +14,4 @@ kits/*
 src/kits.gerado.js
 .DS_Store
 Thumbs.db
+dist/
